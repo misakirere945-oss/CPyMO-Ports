@@ -9,7 +9,7 @@ public update from 1.1.2 is 1.1.3, as recorded in the signed manifest below.
 
 - Re-ran the 19 original input groups on PR #3 at
   `f8150818ac491d38c1f675d2fb68d195f3eab7be`. The expanded candidate suite
-  passed 38/38 normally and 38/38 with ASan and UBSan, leak detection enabled.
+  passed 39/39 normally and 39/39 with ASan and UBSan, leak detection enabled.
 - Checked both release/navigation orders, two successive confirmations and
   cancellations, image choices, dialogue cancel-to-confirm, focus and modal
   resets, movie and game boundaries, physical release after held keys, E63
@@ -42,6 +42,11 @@ public update from 1.1.2 is 1.1.3, as recorded in the signed manifest below.
   dialogue panels. On an earlier local 320 x 240 story replay (375 frames each with
   fresh and existing progress), only bottom-row pixels changed in 250 frames
   per run. Glyph bounds are now computed on first query and then cached.
+- A separate save migration replay triggered UBSan on the previous 64-bit
+  host when a read marker contained a high byte. Use unsigned shifts when
+  reading 8-byte keys on 64-bit hosts. The 32-bit ARM code and data sections
+  remained identical. The sanitized candidate imported the legacy slot,
+  preserved the 1.1.2 slots and restored its own new slot on relaunch.
 - All three startup checks and three background, resume and exit cases passed.
   Seven UI BMPs matched main at
   `a6dd8421c54dc4dd8f83faad5d3c2e8afa45d9d6` byte for byte using the same
@@ -73,6 +78,6 @@ public update from 1.1.2 is 1.1.3, as recorded in the signed manifest below.
 
 | Artifact | SHA-256 |
 | --- | --- |
-| CPyMO_S60v3_1.1.3.sisx | `78176e6888692eed29afdd933a3b32548a6d5d0cc5479aa86102f2bf84fc80ea` |
-| Packaged cpymo_font_trial.exe | `dfc6f919e8ef9e334e577a132eab9e879f92ec9f578919f48b71fc3b84afc471` |
-| Linked ESDL_cpymo.lib | `d346921652d8ea36ac8bef98fbaa22c9422f82efc575defec073eba59b850c59` |
+| CPyMO_S60v3_1.1.3.sisx | `f5960394600e7fb57f840ab4aa5b18831b2d940001fdfa5518617ee7bf5c3ec2` |
+| Packaged cpymo_font_trial.exe | `7a8b4416fe596b7fa91905fbee2e839c92d497177f09cb778f394069c4f8af02` |
+| Linked ESDL_cpymo.lib | `a6f230afda3652f5356d980ebfb869e5e437549d4b03e26616a5a2d3b0445b0e` |
