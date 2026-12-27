@@ -9,7 +9,7 @@ public update from 1.1.2 is 1.1.3, as recorded in the signed manifest below.
 
 - Re-ran the 19 original input groups on PR #3 at
   `f8150818ac491d38c1f675d2fb68d195f3eab7be`. The expanded candidate suite
-  passed 33/33 normally and 33/33 with ASan and UBSan, leak detection enabled.
+  passed 38/38 normally and 38/38 with ASan and UBSan, leak detection enabled.
 - Checked both release/navigation orders, two successive confirmations and
   cancellations, image choices, dialogue cancel-to-confirm, focus and modal
   resets, movie and game boundaries, physical release after held keys, E63
@@ -20,20 +20,26 @@ public update from 1.1.2 is 1.1.3, as recorded in the signed manifest below.
   direction releases across focus loss, and duplicate filtering in SDL.
   The backend sees no UI action from the consumed release, and the first
   new press works whether the key was released before or after player exit.
-- Reproduced a swallowed confirmation in the fallback legacy dialog on `ee003f7`.
-  For both held and queued opening releases, a fresh OK now activates
-  Back or Continue exactly once. The prompt and default choice are unchanged.
+- MO, MO1 and MO2 are blocked before loading scripts or opening PCM. A
+  native OK, Back or an unavailable dialog cannot start a legacy game. A
+  fallback notice accepts the first fresh tap after a queued or held key.
+  A host replay of the selector with two launch keys and three simulated
+  native responses ran 30 cases. Unconverted launches left the list intact.
+  The converted control reached its title with music and voice.
+- Ordinary #se now checks SE volume. Of 32 local interpreter-to-PCM tests
+  with a generated WAV, the previous candidate missed two effects when
+  voice was muted. All 32 passed here, including loop, skip and voice cases.
 - Ran the real application loop in a separate host process with a scripted
   SDL event pump. A queued key-up incurred no idle wait, then the empty
   queue resumed the 16 ms delay. The native movie replay also checks that
   Device1 reaches Escape before the fallback for other keys.
 - Verified that held keys alone do not prevent the normal idle wait, and
   that the pending flag clears on the final release, focus loss or reset.
-  In a local SDL host replay of 90 same-poll dialogue taps per build, both
+  In an earlier local SDL host replay of 90 same-poll dialogue taps per build, both
   builds advanced on the second update. The revised loop skipped one 16 ms
   sleep per tap. This is a host scheduling check, not a phone latency claim.
 - Checked the top and bottom of opaque 540 x 100, 640 x 119 and 320 x 59
-  dialogue panels. On a local 320 x 240 story replay (375 frames each with
+  dialogue panels. On an earlier local 320 x 240 story replay (375 frames each with
   fresh and existing progress), only bottom-row pixels changed in 250 frames
   per run. Glyph bounds are now computed on first query and then cached.
 - All three startup checks and three background, resume and exit cases passed.
@@ -41,8 +47,9 @@ public update from 1.1.2 is 1.1.3, as recorded in the signed manifest below.
   `a6dd8421c54dc4dd8f83faad5d3c2e8afa45d9d6` byte for byte using the same
   host toolchain and startup asset.
 - Additional local sanitizer checks covered 28 generated PCM WAV fixtures
-  around the 4096-byte refill boundary, 72 text bounds compared with direct
-  pixel scans, and plain rendering for black dialogue only.
+  around the 4096-byte refill boundary. The previous candidate checked 72
+  glyph bounds against pixel scans and plain rendering for black dialogue.
+  The rendering sources have not changed since that check.
 
 ## Native build and package
 
@@ -66,6 +73,6 @@ public update from 1.1.2 is 1.1.3, as recorded in the signed manifest below.
 
 | Artifact | SHA-256 |
 | --- | --- |
-| CPyMO_S60v3_1.1.3.sisx | `d8616dd7cebd907c8896d8b0ae559c531009e3f0c3c5133c8f1765fa6d0eeda1` |
-| Packaged cpymo_font_trial.exe | `fcd032e62b842c4ca6e7c0404ad86311bf907d35082ddf9dc14d00eeebba46e5` |
-| Linked ESDL_cpymo.lib | `872c5b30f411513861b03d4812f8f562190e3c403c560d3e81fb329ea8f85b77` |
+| CPyMO_S60v3_1.1.3.sisx | `78176e6888692eed29afdd933a3b32548a6d5d0cc5479aa86102f2bf84fc80ea` |
+| Packaged cpymo_font_trial.exe | `dfc6f919e8ef9e334e577a132eab9e879f92ec9f578919f48b71fc3b84afc471` |
+| Linked ESDL_cpymo.lib | `d346921652d8ea36ac8bef98fbaa22c9422f82efc575defec073eba59b850c59` |
