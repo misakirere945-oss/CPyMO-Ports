@@ -42,6 +42,15 @@ def decompress(v):
 contents=only(b[16:],12);children=dict(fields(contents));controller=only(decompress(children[3]),13)
 controller_fields=dict(fields(controller));install=fields(controller_fields[28]);assert len(install)==3 and all(x[0]==2 for x in install)
 records=arr(install[0][1],24);assert arr(install[1][1],13)==[],'Embedded SIS present';assert arr(install[2][1],26)==[],'Conditional operations present'
+# Check what the installer actually declares, independently of the .pkg text.
+platforms,dependencies=fields(controller_fields[17])
+def requirement(item):
+ assert item[0]==2
+ entry,=arr(item[1],18)
+ tags=dict(fields(entry))
+ return struct.unpack('<I',tags[9])[0],struct.unpack('<3i',only(tags[5],4))
+if requirement(platforms)!=(0x101F7961,(0,0,0)) or requirement(dependencies)!=(0x20013851,(1,7,0)):
+ raise ValueError('Unexpected S60 product or P.I.P.S. prerequisite')
 data_units=arr(only(children[30],2),31);assert len(data_units)==1
 file_blobs=arr(only(data_units[0],2),32)
 assert len(records)==len(expected['files'])==18
@@ -58,6 +67,8 @@ for rec in records:
  assert digest==wanted['sha256'],dest
  if dest.lower().endswith('.exe'):
   assert embedded_startup_sha256 is None, 'Unexpected second executable'
+  if struct.unpack_from('<I',payload,8)[0]!=0xE93C60A3 or struct.unpack_from('<I',payload,128)[0]!=0xE93C60A3:
+   raise ValueError('Unexpected E32 UID3 or secure ID')
   verify_exe_version(payload)
   embedded_startup_sha256=verify_embedded_startup(payload,canonical_startup)
  assert '/python/' not in dest.replace('\\','/').lower(),dest
@@ -66,5 +77,5 @@ assert seen==set(expected_by_dest)
 assert embedded_startup_sha256 is not None, 'No packaged EXE to verify'
 info_fields=fields(controller_fields[14][:-2]);uid=struct.unpack('<I',info_fields[0][1])[0];assert uid==int(expected['uid'],16)
 version=struct.unpack_from('<3i', dict(info_fields)[4]);assert '.'.join(map(str,version))==expected['version'],version
-result={'scope':'Static parser audit of actual signed SISX bytes; not physical-phone SWI/signature/uninstall execution','sisx_file':p.name,'sisx_sha256':hashlib.sha256(b).hexdigest(),'sisx_bytes':len(b),'uid':hex(uid),'version':'.'.join(map(str,version)),'expected_payload_count':len(expected['files']),'actual_payload_count':len(rows),'all_expected_payloads_match':True,'embedded_startup_sha256':embedded_startup_sha256,'only_install_operations':True,'embedded_packages':0,'conditional_blocks':0,'original_game_roots_owned_by_package':False,'files':rows}
+result={'scope':'Static payload audit of actual package bytes. Cryptographic signature and phone checks are separate.','sisx_file':p.name,'sisx_sha256':hashlib.sha256(b).hexdigest(),'sisx_bytes':len(b),'uid':hex(uid),'pips_minimum':'1.7.0','version':'.'.join(map(str,version)),'expected_payload_count':len(expected['files']),'actual_payload_count':len(rows),'all_expected_payloads_match':True,'embedded_startup_sha256':embedded_startup_sha256,'only_install_operations':True,'embedded_packages':0,'conditional_blocks':0,'original_game_roots_owned_by_package':False,'files':rows}
 (R/'PACKED_PAYLOAD_AUDIT.json').write_text(json.dumps(result,indent=2));print(json.dumps({k:v for k,v in result.items() if k!='files'},indent=2))

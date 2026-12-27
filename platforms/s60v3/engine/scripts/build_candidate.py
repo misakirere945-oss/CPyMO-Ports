@@ -4,6 +4,7 @@ Source toolchain/activate.sh. No original CPyMO objects or archives overwritten.
 """
 from pathlib import Path
 import concurrent.futures,hashlib,json,os,shutil,subprocess,sys
+from sdl_link import check_archive, check_link
 from s60_version import PACKAGE_NAME, VERSION, verify_exe_version
 from startup_asset import checked_startup, verify_embedded_startup
 ROOT=Path(__file__).resolve().parents[1]
@@ -35,6 +36,8 @@ def main():
  else:
   run('sdl-exit-and-startup',['python3',ROOT/'sdl_exit_fix/build_sdl_exit_fix.py'])
   sdl_lib=ROOT/'sdl_exit_fix/ESDL_cpymo.lib'
+ sdl_sha256=check_archive(sdl_lib,GCCE/'bin')
+ print('Verified SDL archive:',sdl_lib,sdl_sha256,flush=True)
  # Compile the complete frame into the executable so a stale external splash cannot take precedence.
  rows_of_bytes=('    '+', '.join(f'0x{b:02x}' for b in startup[i:i+16])+','
                 for i in range(0,len(startup),16))
@@ -77,13 +80,22 @@ def main():
  shutil.copy2(mad_archive,OUT/mad_archive.name)
  target_sdl=SDK/'release/armv5/urel/ESDL_cpymo.lib'
  if sdl_lib != target_sdl.resolve():shutil.copy2(sdl_lib,target_sdl)
+ if hashlib.sha256(target_sdl.read_bytes()).hexdigest()!=sdl_sha256:
+  raise RuntimeError('Installed SDL archive does not match verified input')
  run('bldmake',['bldmake','bldfiles'],ROOT/'app')
  run('makefile',['abld','makefile','gcce'],ROOT/'app')
  # Generated SDK makefiles omit static-archive prerequisites; force our ELF/E32 relink.
- for stale in [SDK/('build'+str(ROOT/'app/cpymo_font_trial/gcce/urel/cpymo_font_trial.exe')),SDK/'release/gcce/urel/cpymo_font_trial.exe']:
+ elf=SDK/('build'+str(ROOT/'app/cpymo_font_trial/gcce/urel/cpymo_font_trial.exe'))
+ exe=SDK/'release/gcce/urel/cpymo_font_trial.exe'
+ link_map=exe.with_suffix('.exe.map')
+ for stale in (elf,exe,link_map):
   if stale.exists():stale.unlink()
  run('symbian-build',['abld','build','gcce','urel'],ROOT/'app')
- exe=SDK/'release/gcce/urel/cpymo_font_trial.exe';shutil.copy2(exe,OUT/exe.name)
+ linked=check_link(target_sdl,sdl_sha256,GCCE/'bin',elf,link_map)
+ linked['override']=bool(sdl_override)
+ linked['exe_sha256']=hashlib.sha256(exe.read_bytes()).hexdigest()
+ (OUT/'sdl-link.json').write_text(json.dumps(linked,indent=2)+'\n')
+ shutil.copy2(exe,OUT/exe.name)
  exe_bytes=exe.read_bytes()
  verify_exe_version(exe_bytes)
  embedded_startup_sha256=verify_embedded_startup(exe_bytes,startup)
