@@ -4,7 +4,7 @@
 
 - [确切源码归档](https://codeload.github.com/JigokuMaster/symbian-sdl-libs/tar.gz/ff5a4e52ad8762e46ba5c3e15142b879bca0f76f)
 - 构建时核对的上游归档 SHA-256 为 e467ff5e0ef8290edac9180e283db4546c231e4aedf71ca62dc65469e3a0c00d，与构建环境原归档逐字节一致。
-- 实际链接的 ESDL_cpymo.lib SHA-256 为 1d991ee900ea55bb7894a75ecbcf01b03ddcd84e43a9751164eac39e5e34c360。核验文件记录了本次构建的四个替换成员及最终 EXE 的哈希。自建归档可能因时间戳、编译路径等产生不同哈希。
+- 实际链接的 ESDL_cpymo.lib SHA-256 为 514a5b15eca9d0498e6adff3c4e6d68b6a3720b1d1f2396e263268a62cb66b3b。核验文件记录了本次构建的四个替换成员及最终 EXE 的哈希。自建归档可能因时间戳、编译路径等产生不同哈希。
 
 ## 取得完整的对应源码树
 
