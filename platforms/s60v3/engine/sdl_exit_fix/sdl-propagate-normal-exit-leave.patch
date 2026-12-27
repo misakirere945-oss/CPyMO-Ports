@@ -1,6 +1,6 @@
 --- a/Symbian/EBasicApp.cpp
 +++ b/Symbian/EBasicApp.cpp
-@@ -1,4 +1,15 @@
+@@ -1,4 +1,16 @@
  #include "EBasicApp.h"
 +#include <basched.h>
 +
@@ -12,11 +12,12 @@
 +extern "C" int cpymo_s60_movie_active();
 +extern "C" void cpymo_s60_movie_note_background();
 +extern "C" void cpymo_s60_input_focus(bool);
++extern "C" void cpymo_s60_input_consumed_release(int);
 +#endif
  #ifdef UIQ
  #include <quartzkeys.h>
  #endif
-@@ -242,6 +253,9 @@
+@@ -242,6 +254,9 @@
  	switch(aCommand)
  	{
  	case EEikCmdExit:
@@ -26,7 +27,7 @@
  		SDL_Quit();
  		Exit();
  		// Exit here wont work since sdl is running at its own pace..
-@@ -397,6 +411,23 @@
+@@ -397,6 +412,23 @@
  	return EKeyWasNotConsumed;
  }
  
@@ -50,7 +51,7 @@
  #if defined (S60) || defined (S60V3) || defined (UIQ3) // Special multitap handling for non touch devices
  void CEBasicAppUi::HandleScreenDeviceChangedL()
  {
-@@ -413,6 +444,10 @@
+@@ -413,6 +445,10 @@
  
  	if(current_video != NULL)
  	{
@@ -61,7 +62,7 @@
  		EPOC_ReconfigureVideo(current_video);
  		ESDL_PushResizeEvent(iEikonEnv->ScreenDevice()->SizeInPixels());
  
-@@ -514,6 +549,10 @@
+@@ -514,6 +550,10 @@
  
  void CEBasicAppUi::UpdateAndRedrawScreenL()
  	{
@@ -72,7 +73,7 @@
  	UpdateScaleFactors();		
  	iView->ClearScreen();
  	ClearBackBuffer(current_video);
-@@ -761,12 +800,17 @@
+@@ -761,12 +801,17 @@
  		case 'p':
  		case EStdKeyNkp2:
  		case '2':
@@ -90,18 +91,44 @@
  		case 'F':
  		case 'f':
  		case EStdKeyNkp3:
-@@ -1283,6 +1327,92 @@
+@@ -1283,6 +1328,117 @@
  void CEBasicAppUi::HandleWsEventL(const TWsEvent& aEvent, CCoeControl* aDestination)
  {
  	TInt type= aEvent.Type();
 +#ifdef S60V3
 +	const bool movie_active = cpymo_s60_movie_active();
++	static TInt native_softkeys_down = 0;
 +	if (movie_active && type == KAknUidValueEndKeyCloseEvent)
 +		return;
 +	// The player can return CPyMO to the foreground before its closing key lifts.
 +	static TInt movie_keys_down = 0;
 +	if (movie_active && type == EEventFocusLost)
 +		movie_keys_down = 3;
++	// Only real Window Server releases can rearm a quarantined key. A movie
++	// or Avkon query can own the up event even after its window has closed.
++	if (current_video && type == EEventKeyUp)
++	{
++		const TInt scan = aEvent.Key()->iScanCode;
++		const TInt player = scan == EStdKeyDevice1 ? 1 : scan == EStdKeyNo ? 2 : 0;
++		const TInt dialog = scan == EStdKeyDevice0 ? 1 : scan == EStdKeyDevice1 ? 2 : 0;
++		if ((player && (movie_active || (movie_keys_down & player))) ||
++		    cpymo_s60_native_query_open() || (native_softkeys_down & dialog))
++		{
++			if (dialog || player)
++			{
++				SDL_keysym key;
++				SDL_memset(&key, 0, sizeof(key));
++				key.scancode = scan;
++				key.sym = scan == EStdKeyDevice1 ? SDLK_ESCAPE :
++				          scan == EStdKeyDevice0 ? SDLK_SPACE : SDLK_END;
++				cpymo_s60_input_consumed_release(key.sym);
++				// Keep SDL in sync. The backend ignores the duplicate up.
++				SDL_PrivateKeyboard(SDL_RELEASED, &key);
++			}
++			else
++				EPOC_GenerateKeyEvent(current_video, scan, EFalse, EFalse);
++		}
++	}
 +	if (type == EEventKey || type == EEventKeyDown || type == EEventKeyUp)
 +	{
 +		const TInt scan = aEvent.Key()->iScanCode;
@@ -120,7 +147,6 @@
 +	}
 +	// Deliver native query input to Avkon. A softkey can close the dialog
 +	// before its release reaches the app UI.
-+	static TInt native_softkeys_down = 0;
 +	if (type == EEventKeyDown || type == EEventKeyUp)
 +	{
 +		const TInt scan = aEvent.Key()->iScanCode;
@@ -183,7 +209,7 @@
  #ifdef UIQ3
  	CQikAppUi::HandleWsEventL(aEvent,aDestination);
  #else
-@@ -1342,6 +1472,10 @@
+@@ -1342,6 +1498,10 @@
  #if defined (UIQ) || defined (S80) || defined (S90) || defined (S60)
  	iEikonEnv->FsSession().Share(RSessionBase::EExplicitAttach);
  #endif
@@ -194,7 +220,7 @@
  	SDL_Quit();
  #ifndef OPENC
  	CloseSTDLIB();
-@@ -1492,6 +1626,18 @@
+@@ -1492,6 +1652,15 @@
  void CEBasicAppUi::HandleForegroundEventL(TBool aForeground)
  {
  	iView->iForeground=aForeground;
@@ -202,18 +228,15 @@
 +	// Symbian SDL does not emit SDL_ACTIVEEVENT on this path. Invalidate queued
 +	// engine and SDL keys here, including loss/regain inside one SDL pump.
 +	if (current_video) cpymo_s60_input_focus(aForeground != 0);
++	// Keep SDL's held state until physical key-up. ResetKeyboard would
++	// synthesize releases and SDL would then drop the real ones as duplicates.
 +	if (!aForeground && cpymo_s60_movie_active())
-+	{
 +		cpymo_s60_movie_note_background();
-+		SDL_ResetKeyboard();
-+		SDL_Event released;
-+		while (SDL_PeepEvents(&released, 1, SDL_GETEVENT, SDL_EVENTMASK(SDL_KEYUP)) > 0) {}
-+	}
 +#endif
  #if defined (S60) || defined (S60V3)
  	CAknAppUi::HandleForegroundEventL(aForeground);
  	
-@@ -1532,8 +1678,39 @@
+@@ -1532,8 +1701,39 @@
  	}
  	else
  	{
@@ -253,7 +276,7 @@
  	}
  #endif
  
-@@ -1557,6 +1734,9 @@
+@@ -1557,6 +1757,9 @@
  void CEBasicAppUi::SetConfig()
  {
  	SDL_PrivateVideoData* priv = current_video->hidden;
@@ -263,7 +286,7 @@
  	iConfig->WriteInt("Video","InputMode",priv->iInputMode);
  	iConfig->WriteInt("Video","LeftButtonCode1",priv->iLeftButtonCode1);
  	iConfig->WriteInt("Video","LeftButtonCode2",priv->iLeftButtonCode2);
-@@ -1574,7 +1754,11 @@
+@@ -1574,7 +1777,11 @@
  void CEBasicAppUi::GetConfig(SDL_VideoDevice* aDevice)
  {
  	SDL_PrivateVideoData* priv = aDevice->hidden;
@@ -275,7 +298,7 @@
  	priv->iInputMode =(TInputModes) iConfig->ReadInt("Video", "InputMode", ECursorKeys);
  	priv->iLeftButtonCode1 =(TInputModes) iConfig->ReadInt("Video", "LeftButtonCode1", KDefaultLeftButtonCode1);
  	priv->iLeftButtonCode2 =(TInputModes) iConfig->ReadInt("Video", "LeftButtonCode2", KDefaultLeftButtonCode2);
-@@ -1584,6 +1768,13 @@
+@@ -1584,6 +1791,13 @@
  #elif defined (S80) || defined(S90)|| defined (UIQ)
  	priv->iSX0Mode = iConfig->ReadInt("Video","ScreenMode",0);
  #else // (S60) (S60V3)
@@ -289,7 +312,7 @@
  	if(fileExist)
  		{
  		priv->iSX0Mode = iConfig->ReadInt("Video","ScreenMode", ESX0Stretched|ESX0Flipped);
-@@ -1592,6 +1783,7 @@
+@@ -1592,6 +1806,7 @@
  		{
  		priv->iSX0Mode = priv->EPOC_ScreenSize.iWidth > priv->EPOC_ScreenSize.iHeight?ESX0Stretched|ESX0Flipped|ESX0Portrait:ESX0Stretched|ESX0Flipped;
  		}

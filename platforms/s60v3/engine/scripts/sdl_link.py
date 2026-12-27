@@ -5,13 +5,27 @@ import subprocess
 
 # GCCE 3.4.3/ARMV5 disassembly. Do not accept a string, a symbol in a different
 # member, or a hook called only from the application's SDL_ACTIVEEVENT path.
-_HANDLER = re.compile(
-    r'^\w+ <CEBasicAppUi::HandleForegroundEventL\(int\)>:\n((?:[^\n]+\n)+)', re.M)
-_CALL = re.compile(
-    r'^\s*([0-9a-f]+):[^\n]*\bbl[x]?\s+[0-9a-f]+ <cpymo_s60_input_focus>\n'
-    r'\s*\1: R_ARM_(?:PC24|CALL|THM_CALL)\s+cpymo_s60_input_focus$', re.M)
-_LINKED = re.compile(r'\bblx?\s+[0-9a-f]+ <(?:cpymo_s60_input_focus|__cpymo_s60_input_focus_from_arm)>')
-_FOCUS = re.compile(r'^\w+ <cpymo_s60_input_focus>:$', re.M)
+_HOOKS = (
+    ('HandleForegroundEventL', 'cpymo_s60_input_focus'),
+    ('HandleWsEventL', 'cpymo_s60_input_consumed_release'),
+)
+
+
+def _handler(dump, method):
+    return re.findall(
+        rf'^\w+ <CEBasicAppUi::{method}\([^\n>]*\)>:\n((?:[^\n]+\n)+)', dump, re.M)
+
+
+def _relocation(handler, symbol):
+    return re.search(
+        rf'^\s*([0-9a-f]+):[^\n]*\bblx?\s+[0-9a-f]+ <{symbol}>\n'
+        rf'\s*\1: R_ARM_(?:PC24|CALL|THM_CALL)\s+{symbol}$', handler, re.M)
+
+
+def _defined(dump, symbol):
+    return re.search(rf'^\w+ <{symbol}>:$', dump, re.M)
+
+
 _REBUILD = ('Rebuild ESDL_cpymo.lib with sdl_exit_fix/build_sdl_exit_fix.py '
             'or unset CPYMO_SDL_LIBRARY.')
 
@@ -36,11 +50,14 @@ def check_archive(path, bin_dir):
     # Split on member headers so that a second copy cannot mask a stale one.
     parts = re.split(r'^(.+?):\s+file format \S+\s*$', dump, flags=re.M)
     members = [body for name, body in zip(parts[1::2], parts[2::2]) if name == 'EBasicApp.o']
-    handlers = _HANDLER.findall(dump)
-    # The implementation belongs to the input backend, never to SDL.
-    if (len(members) != 1 or len(handlers) != 1 or _FOCUS.search(dump) or
-            _HANDLER.findall(members[0]) != handlers or not _CALL.search(handlers[0])):
-        raise RuntimeError(f'{path}: missing or ambiguous native foreground input call. {_REBUILD}')
+    if len(members) != 1:
+        raise RuntimeError(f'{path}: expected exactly one EBasicApp.o. {_REBUILD}')
+    for method, symbol in _HOOKS:
+        handlers = _handler(dump, method)
+        # The implementation belongs to the input backend, never to SDL.
+        if (len(handlers) != 1 or _defined(dump, symbol) or
+                _handler(members[0], method) != handlers or not _relocation(handlers[0], symbol)):
+            raise RuntimeError(f'{path}: missing or ambiguous {method} call to {symbol}. {_REBUILD}')
     return hashlib.sha256(data).hexdigest()
 
 
@@ -54,10 +71,13 @@ def check_link(archive, expected_sha256, bin_dir, elf, link_map):
         if required not in lines:
             raise RuntimeError(f'Link map does not select {required}.')
     dump = _dump(bin_dir, '-dC', elf)
-    handlers = _HANDLER.findall(dump)
-    if (len(handlers) != 1 or not _LINKED.search(handlers[0]) or
-            not _FOCUS.search(dump)):
-        raise RuntimeError('Missing native focus call in the linked ARM ELF.')
+    for method, symbol in _HOOKS:
+        handlers = _handler(dump, method)
+        call = rf'\bblx?\s+[0-9a-f]+ <(?:{symbol}|__{symbol}_from_arm)>'
+        if (len(handlers) != 1 or not re.search(call, handlers[0]) or
+                not _defined(dump, symbol)):
+            raise RuntimeError(f'Missing {method} call to {symbol} in the linked ARM ELF.')
     return {'archive_sha256': expected_sha256, 'member': 'EBasicApp.o',
-            'native_focus_call': True, 'elf_sha256': hashlib.sha256(elf.read_bytes()).hexdigest(),
+            'native_focus_call': True, 'native_consumed_release_call': True,
+            'elf_sha256': hashlib.sha256(elf.read_bytes()).hexdigest(),
             'map_sha256': hashlib.sha256(link_map.read_bytes()).hexdigest()}

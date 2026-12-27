@@ -64,6 +64,15 @@ void cpymo_s60_input_focus(bool active)
     cpymo_s60_input_reset();
 }
 
+/* A native window can own a physical release. Forget only quarantined
+ * state. Never enqueue an action or change a snapshot delivered to the UI. */
+void cpymo_s60_input_consumed_release(int key)
+{
+    if (key < 0 || key >= SDLK_LAST || !s60_blocked_keys[key]) return;
+    s60_keys_down[key] = false;
+    s60_blocked_keys[key] = false;
+}
+
 static bool s60_game_key(int key)
 {
     switch (key) {

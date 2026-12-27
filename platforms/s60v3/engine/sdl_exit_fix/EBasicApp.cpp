@@ -9,6 +9,7 @@ extern "C" int cpymo_s60_selector_mode();
 extern "C" int cpymo_s60_movie_active();
 extern "C" void cpymo_s60_movie_note_background();
 extern "C" void cpymo_s60_input_focus(bool);
+extern "C" void cpymo_s60_input_consumed_release(int);
 #endif
 #ifdef UIQ
 #include <quartzkeys.h>
@@ -1329,12 +1330,38 @@ void CEBasicAppUi::HandleWsEventL(const TWsEvent& aEvent, CCoeControl* aDestinat
 	TInt type= aEvent.Type();
 #ifdef S60V3
 	const bool movie_active = cpymo_s60_movie_active();
+	static TInt native_softkeys_down = 0;
 	if (movie_active && type == KAknUidValueEndKeyCloseEvent)
 		return;
 	// The player can return CPyMO to the foreground before its closing key lifts.
 	static TInt movie_keys_down = 0;
 	if (movie_active && type == EEventFocusLost)
 		movie_keys_down = 3;
+	// Only real Window Server releases can rearm a quarantined key. A movie
+	// or Avkon query can own the up event even after its window has closed.
+	if (current_video && type == EEventKeyUp)
+	{
+		const TInt scan = aEvent.Key()->iScanCode;
+		const TInt player = scan == EStdKeyDevice1 ? 1 : scan == EStdKeyNo ? 2 : 0;
+		const TInt dialog = scan == EStdKeyDevice0 ? 1 : scan == EStdKeyDevice1 ? 2 : 0;
+		if ((player && (movie_active || (movie_keys_down & player))) ||
+		    cpymo_s60_native_query_open() || (native_softkeys_down & dialog))
+		{
+			if (dialog || player)
+			{
+				SDL_keysym key;
+				SDL_memset(&key, 0, sizeof(key));
+				key.scancode = scan;
+				key.sym = scan == EStdKeyDevice1 ? SDLK_ESCAPE :
+				          scan == EStdKeyDevice0 ? SDLK_SPACE : SDLK_END;
+				cpymo_s60_input_consumed_release(key.sym);
+				// Keep SDL in sync. The backend ignores the duplicate up.
+				SDL_PrivateKeyboard(SDL_RELEASED, &key);
+			}
+			else
+				EPOC_GenerateKeyEvent(current_video, scan, EFalse, EFalse);
+		}
+	}
 	if (type == EEventKey || type == EEventKeyDown || type == EEventKeyUp)
 	{
 		const TInt scan = aEvent.Key()->iScanCode;
@@ -1353,7 +1380,6 @@ void CEBasicAppUi::HandleWsEventL(const TWsEvent& aEvent, CCoeControl* aDestinat
 	}
 	// Deliver native query input to Avkon. A softkey can close the dialog
 	// before its release reaches the app UI.
-	static TInt native_softkeys_down = 0;
 	if (type == EEventKeyDown || type == EEventKeyUp)
 	{
 		const TInt scan = aEvent.Key()->iScanCode;
@@ -1630,13 +1656,10 @@ void CEBasicAppUi::HandleForegroundEventL(TBool aForeground)
 	// Symbian SDL does not emit SDL_ACTIVEEVENT on this path. Invalidate queued
 	// engine and SDL keys here, including loss/regain inside one SDL pump.
 	if (current_video) cpymo_s60_input_focus(aForeground != 0);
+	// Keep SDL's held state until physical key-up. ResetKeyboard would
+	// synthesize releases and SDL would then drop the real ones as duplicates.
 	if (!aForeground && cpymo_s60_movie_active())
-	{
 		cpymo_s60_movie_note_background();
-		SDL_ResetKeyboard();
-		SDL_Event released;
-		while (SDL_PeepEvents(&released, 1, SDL_GETEVENT, SDL_EVENTMASK(SDL_KEYUP)) > 0) {}
-	}
 #endif
 #if defined (S60) || defined (S60V3)
 	CAknAppUi::HandleForegroundEventL(aForeground);

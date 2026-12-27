@@ -29,6 +29,7 @@ bool cpymo_s60_input_key_event(int key, bool down);
 /* Drop engine and pending SDL keys; quarantine held keys until real key-up. */
 void cpymo_s60_input_reset(void);
 void cpymo_s60_input_focus(bool active);
+void cpymo_s60_input_consumed_release(int key);
 /* Native RFs trace at the normal-exit boundary, independent of stdio. */
 void cpymo_s60_exit_stage(int stage);
 bool cpymo_s60_about_is_open(void);

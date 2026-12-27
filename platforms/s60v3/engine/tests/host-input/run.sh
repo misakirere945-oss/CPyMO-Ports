@@ -37,4 +37,5 @@ cc "${flags[@]}" "$out/main.o" "$root"/source/cpymo/*.c "${files[@]}" \
     cd "$out"
     SDL_VIDEODRIVER=dummy ./check-input | tee input.log
 )
+python3 "$root/tests/host-input/check_native_movie.py" "$sdl_include" | tee "$out/native-movie.log"
 printf '%s\n' "$out"
