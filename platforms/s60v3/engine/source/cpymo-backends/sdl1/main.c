@@ -924,7 +924,13 @@ int main(int argc, char **argv)
             SDL_Delay(16);
 #endif
         }
-        else 
+#ifdef S60V3
+        /* Keep the next transition in its own update, including the event
+         * pump and focus checks. Only sleep once the queue is empty. */
+        else if (!cpymo_s60_input_pending())
+#else
+        else
+#endif
         {
             SDL_Delay(16);
         }

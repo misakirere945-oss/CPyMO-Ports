@@ -108,7 +108,9 @@ static error_t create_text(
     
     text_render(impl->px, &w, &h, s, height, baseline, dialogue);
 #ifdef S60V3
-    cache_text_ink(impl);
+    /* Pixel x coordinates are nonnegative. Most dialogue glyphs never
+     * need a bounds query, so leave their ink unmeasured. */
+    impl->ink[0] = -1.0f;
 #endif
     *out = impl;
     *out_width = (float)w;
@@ -132,7 +134,8 @@ error_t cpymo_s60_dialogue_text_create(cpymo_backend_text *out, float *out_width
 #ifdef S60V3
 void cpymo_s60_text_ink(cpymo_backend_text text, float bounds[4])
 {
-    const cpymo_backend_text_impl *impl = (const cpymo_backend_text_impl *)text;
+    cpymo_backend_text_impl *impl = (cpymo_backend_text_impl *)text;
+    if (impl->ink[0] < 0.0f) cache_text_ink(impl);
     memcpy(bounds, impl->ink, sizeof(impl->ink));
 }
 

@@ -119,6 +119,11 @@ void cpymo_say_draw(const struct cpymo_engine *e)
 				0, 0, e->say.msgbox_w, e->say.msgbox_h, 1.0f,
 				cpymo_backend_image_draw_type_text_say_textbox);
 #else
+#ifdef S60V3
+            /* SDL truncates the top and height separately. Anchor the lower
+             * edge to the canvas without moving the name or the text. */
+            msg_h = (float)(e->gameconfig.imagesize_h - (int)y);
+#endif
 			cpymo_backend_image_draw(
 				0, y, (float)e->gameconfig.imagesize_w, msg_h,
 				e->say.msgbox, 0, 0, e->say.msgbox_w, e->say.msgbox_h,

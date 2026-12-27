@@ -22,6 +22,13 @@ LeakSanitizer, use `ASAN_OPTIONS=detect_leaks=0` (other checks remain enabled).
 
 ## Covered behavior
 
+- Idle wait eligibility after a short tap, a held press, queued navigation,
+  a focus transition and a modal reset. Each update still consumes at most
+  one transition. A queued release needs no extra idle sleep.
+- Scaled and unscaled dialogue panels on a 320 × 240 canvas, including
+  fractional heights. The first covered row stays fixed and the final row
+  is covered across the full width.
+
 - Short, repeated and opposite-direction taps, numeric/E63 aliases, overlapping
   aliases, duplicate OS key-downs, 1000 queued taps and original repeat timing.
 - Real configuration UI adjustment/confirmation, persistence and reloading.

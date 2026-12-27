@@ -26,6 +26,7 @@ void cpymo_s60_movie_resume_audio(struct cpymo_engine *engine);
 bool cpymo_s60_movie_take_time_reset(void);
 /* Feed ordered transitions. False also suppresses main-loop shortcuts. */
 bool cpymo_s60_input_key_event(int key, bool down);
+bool cpymo_s60_input_pending(void);
 /* Drop engine and pending SDL keys; quarantine held keys until real key-up. */
 void cpymo_s60_input_reset(void);
 void cpymo_s60_input_focus(bool active);

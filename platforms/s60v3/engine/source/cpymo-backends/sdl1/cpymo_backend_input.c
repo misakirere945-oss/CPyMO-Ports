@@ -32,6 +32,11 @@ static bool s60_blocked_keys[SDLK_LAST];
 static bool s60_input_active = true;
 static unsigned long s60_input_epoch = 1;
 
+bool cpymo_s60_input_pending(void)
+{
+    return s60_input_active && s60_event_count != 0;
+}
+
 void cpymo_s60_input_reset(void)
 {
     /* Native focus callbacks already run inside the pump. Do not pump again.

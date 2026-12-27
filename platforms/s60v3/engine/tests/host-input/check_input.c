@@ -348,6 +348,59 @@ static void game_boundary_test(void)
     puts("PASS: game initialization and teardown quarantine held input until physical release");
 }
 
+static void pending_test(void)
+{
+    baseline();
+    assert(!cpymo_s60_input_pending());
+    tap(SDLK_RETURN);
+    tap(SDLK_DOWN);
+    sample();
+    assert(engine.input.ok && cpymo_s60_input_pending());
+    sample();
+    assert(!engine.input.ok && !engine.input.down && cpymo_s60_input_pending());
+    sample();
+    assert(engine.input.down && cpymo_s60_input_pending());
+    sample();
+    assert(!engine.input.down && !cpymo_s60_input_pending());
+    assert(event(SDLK_RETURN, true));
+    sample();
+    assert(engine.input.ok && !cpymo_s60_input_pending());
+    assert(event(SDLK_RETURN, false));
+    assert(cpymo_s60_input_pending());
+    cpymo_s60_input_focus(false);
+    assert(!cpymo_s60_input_pending());
+    cpymo_s60_input_focus(true);
+    assert(!cpymo_s60_input_pending());
+    tap(SDLK_RETURN);
+    cpymo_s60_input_reset();
+    assert(!cpymo_s60_input_pending());
+    baseline();
+    puts("PASS: idle wait resumes after queued releases, focus loss and modal reset");
+}
+
+static void panel_test(int w, int h, int top)
+{
+    unsigned char *pixels = malloc(w * h * 4);
+    assert(pixels);
+    memset(pixels, 255, w * h * 4);
+    cpymo_say *say = &engine.say;
+    say->msgbox_w = w;
+    say->msgbox_h = h;
+    assert(cpymo_backend_image_load(&say->msgbox, pixels, w, h,
+        cpymo_backend_image_format_rgba) == CPYMO_ERR_SUCC);
+    say->active = true;
+    assert(SDL_FillRect(framebuffer, NULL, 0) == 0);
+    cpymo_say_draw(&engine);
+    for (int y = 0; y < 240; ++y) {
+        const Uint16 *row = (const Uint16 *)((const Uint8 *)framebuffer->pixels
+            + y * framebuffer->pitch);
+        for (int x = 0; x < 320; ++x)
+            assert(row[x] == (y >= top ? 0xffff : 0));
+    }
+    cpymo_backend_image_free(say->msgbox);
+    memset(say, 0, sizeof(*say));
+}
+
 int main(void)
 {
     assert(SDL_Init(SDL_INIT_VIDEO)==0);
@@ -355,6 +408,11 @@ int main(void)
     assert(framebuffer);assert(cpymo_backend_font_init(NULL)==CPYMO_ERR_SUCC);
     engine.gameconfig.imagesize_w=320;engine.gameconfig.imagesize_h=240;engine.gameconfig.fontsize=16;engine.gameconfig.textspeed=3;
     memcpy(engine.gameconfig.platform,"s60v3",6);engine.assetloader.gamedir=".";engine.assetloader.game_config=&engine.gameconfig;
+    panel_test(540, 100, 180);
+    panel_test(320, 59, 181);
+    panel_test(640, 119, 180);
+    puts("PASS: integral and scaled dialogue panels cover the last row and keep their top");
+    pending_test();
     baseline();config_tests();choice_tests();focus_edge_tests();movie_and_softkey_tests();
     image_choice_test();keyboard_tests();legacy_dialog_tests();game_boundary_test();
     cpymo_select_img_free(&engine.select_img);baseline();cpymo_backend_font_free();SDL_FreeSurface(framebuffer);SDL_Quit();return 0;
