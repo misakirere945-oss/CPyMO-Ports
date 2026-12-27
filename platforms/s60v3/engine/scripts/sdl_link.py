@@ -20,8 +20,8 @@ def _dump(bin_dir, flags, path):
     # The override is only an input file. Pin the tool to GCCE and pass the
     # resolved path as one operand after the option terminator, without a shell.
     result = subprocess.run(
-        [bin_dir / 'arm-none-symbianelf-objdump', flags, '--', path.resolve()],
-        shell=False, check=True, stdout=subprocess.PIPE, timeout=90)
+        ['./arm-none-symbianelf-objdump', flags, '--', path.resolve()],
+        cwd=bin_dir, shell=False, check=True, stdout=subprocess.PIPE, timeout=90)
     return result.stdout.decode('latin-1')
 
 
