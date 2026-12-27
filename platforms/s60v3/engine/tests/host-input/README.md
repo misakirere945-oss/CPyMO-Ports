@@ -24,6 +24,10 @@ LeakSanitizer, use `ASAN_OPTIONS=detect_leaks=0` (other checks remain enabled).
 - Short, repeated and opposite-direction taps, numeric/E63 aliases, overlapping
   aliases, duplicate OS key-downs, 1000 queued taps and original repeat timing.
 - Real configuration UI adjustment/confirmation, persistence and reloading.
+- E63 R/T/Y/F/G/H/B/M versus digit/keypad edge pairs, consecutive cancel
+  releases and synthetic zero records posted without changing SDL key state.
+- A two-row RGBA image menu with a short confirmation on the second row.
+- Game initialization and teardown with queued actions and held navigation.
 - Real release-driven selection updater: observed OK-down, then OK-up before
   Down, confirms row 0; the opposite order confirms row 1. Complete short OK
   taps work, and two taps yield independent releases to the real textbox reader.

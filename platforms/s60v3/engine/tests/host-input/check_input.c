@@ -2,6 +2,7 @@
 #include <SDL/SDL.h>
 #include <assert.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include "cpymo/cpymo_engine.h"
 #include "cpymo/cpymo_config_ui.h"
@@ -192,6 +193,109 @@ static void movie_and_softkey_tests(void)
     sample();assert(CPYMO_INPUT_JUST_RELEASED((&engine),menu)&&!engine.input.ok);
     engine.interpreter=NULL;baseline();puts("PASS: short in-game softkey retains menu-on-release");
 }
+static void image_choice_test(void)
+{
+    baseline();
+    cpymo_select_img *menu = &engine.select_img;
+    cpymo_select_img_init(menu);
+    assert(cpymo_select_img_configuare_begin(menu, 2, cpymo_str_pure(""),
+        &engine.assetloader, &engine.gameconfig) == CPYMO_ERR_SUCC);
+    /* Exercise the shared two-column image path as well as the text choices. */
+    menu->select_img_image_w = 64;
+    menu->select_img_image_h = 32;
+    unsigned char *pixels = calloc(64 * 32, 4);
+    assert(pixels);
+    assert(cpymo_backend_image_load(&menu->select_img_image, pixels, 64, 32,
+        cpymo_backend_image_format_rgba) == CPYMO_ERR_SUCC);
+    cpymo_select_img_configuare_select_img_selection(&engine, 0, 0, true, 0);
+    cpymo_select_img_configuare_select_img_selection(&engine, 0, 16, true, 1);
+    cpymo_wait wait = {0};
+    cpymo_select_img_configuare_end(menu, &wait, &engine, 0);
+    menu->ok_callback = got_choice;
+    confirmed = -1;
+    tap(SDLK_b);
+    tap(SDLK_g);
+    for (int i = 0; i < 3; ++i) {
+        choice_step();
+        assert(confirmed == -1);
+    }
+    choice_step();
+    assert(confirmed == 1 && menu->confirmed_image_menu);
+    cpymo_select_img_release_confirmed(menu);
+    puts("PASS: a short G tap confirms the selected image in a two-row image menu");
+}
+
+static void keyboard_tests(void)
+{
+    baseline();
+#define CHECK_KEY(K, ACTION) do { \
+    tap(K); sample(); \
+    assert(engine.input.ACTION && CPYMO_INPUT_JUST_PRESSED((&engine), ACTION)); \
+    sample(); assert(CPYMO_INPUT_JUST_RELEASED((&engine), ACTION)); \
+} while (0)
+#define CHECK_DIGIT(D, K, ACTION) do { \
+    CHECK_KEY(SDLK_##D, ACTION); CHECK_KEY(SDLK_KP##D, ACTION); CHECK_KEY(SDLK_##K, ACTION); \
+} while (0)
+    CHECK_DIGIT(1, r, skip);
+    CHECK_DIGIT(2, t, up);
+    CHECK_DIGIT(3, y, toggle_auto);
+    CHECK_DIGIT(4, f, left);
+    CHECK_DIGIT(5, g, ok);
+    CHECK_DIGIT(6, h, right);
+    CHECK_DIGIT(8, b, down);
+    CHECK_DIGIT(0, m, menu);
+#undef CHECK_DIGIT
+#undef CHECK_KEY
+    puts("PASS: E63 R/T/Y/F/G/H/B/M match both digit and keypad press/release edges");
+
+    /* Synthetic Fn+0 posts SDL records without changing SDL_GetKeyState. */
+    for (int i = 0; i < 2; ++i) { post(SDLK_0, true); post(SDLK_0, false); }
+    drain_sdl();
+    for (int i = 0; i < 2; ++i) {
+        sample(); assert(CPYMO_INPUT_JUST_PRESSED((&engine), menu));
+        sample(); assert(CPYMO_INPUT_JUST_RELEASED((&engine), menu));
+    }
+    puts("PASS: repeated synthetic zero pairs reach the menu without a stuck key");
+
+    tap(SDLK_ESCAPE);
+    tap(SDLK_MENU);
+    for (int i = 0; i < 2; ++i) {
+        sample(); assert(CPYMO_INPUT_JUST_PRESSED((&engine), cancel));
+        sample(); assert(CPYMO_INPUT_JUST_RELEASED((&engine), cancel));
+    }
+    puts("PASS: consecutive Escape and Menu taps retain both cancel releases");
+}
+
+static void game_boundary_test(void)
+{
+    baseline();
+    cpymo_gameconfig config = engine.gameconfig;
+    strcpy(config.startscript, "start");
+    memcpy(config.scripttype, "pymo", 4);
+    cpymo_engine game = {0};
+    event(SDLK_DOWN, true);
+    tap(SDLK_RETURN);
+    assert(cpymo_engine_s60_init_from_list(&game, ".", &config, 1) == CPYMO_ERR_SUCC);
+    assert(!game.input.down && !game.input.ok);
+    for (int i = 0; i < 4; ++i) {
+        sample();
+        assert(!engine.input.down && !engine.input.ok);
+    }
+    assert(!event(SDLK_DOWN, true));
+    tap(SDLK_ESCAPE);
+    cpymo_engine_free(&game);
+    assert(cpymo_config_ui_enter(&engine) == CPYMO_ERR_SUCC);
+    for (int i = 0; i < 12; ++i) { step(.1f); assert(selection() == 0); }
+    assert(!event(SDLK_DOWN, true));
+    assert(!event(SDLK_DOWN, false));
+    step(.1f);
+    assert(selection() == 0);
+    expect_tap(SDLK_DOWN, 1);
+    cpymo_ui_exit(&engine);
+    baseline();
+    puts("PASS: game initialization and teardown quarantine held input until physical release");
+}
+
 int main(void)
 {
     assert(SDL_Init(SDL_INIT_VIDEO)==0);
@@ -200,5 +304,6 @@ int main(void)
     engine.gameconfig.imagesize_w=320;engine.gameconfig.imagesize_h=240;engine.gameconfig.fontsize=16;engine.gameconfig.textspeed=3;
     memcpy(engine.gameconfig.platform,"s60v3",6);engine.assetloader.gamedir=".";engine.assetloader.game_config=&engine.gameconfig;
     baseline();config_tests();choice_tests();focus_edge_tests();movie_and_softkey_tests();
+    image_choice_test();keyboard_tests();game_boundary_test();
     cpymo_select_img_free(&engine.select_img);baseline();cpymo_backend_font_free();SDL_FreeSurface(framebuffer);SDL_Quit();return 0;
 }
