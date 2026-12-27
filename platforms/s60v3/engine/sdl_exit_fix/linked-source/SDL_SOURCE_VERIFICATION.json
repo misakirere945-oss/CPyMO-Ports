@@ -2,7 +2,7 @@
   "upstream_url": "https://codeload.github.com/JigokuMaster/symbian-sdl-libs/tar.gz/ff5a4e52ad8762e46ba5c3e15142b879bca0f76f",
   "upstream_commit": "ff5a4e52ad8762e46ba5c3e15142b879bca0f76f",
   "upstream_archive_sha256": "e467ff5e0ef8290edac9180e283db4546c231e4aedf71ca62dc65469e3a0c00d",
-  "actual_linked_archive_sha256": "a6f230afda3652f5356d980ebfb869e5e437549d4b03e26616a5a2d3b0445b0e",
+  "actual_linked_archive_sha256": "5c805a37f91ca623e18222862644918a1ee8880700206584591bebfc69cf40d6",
   "replay_checked_files": {
     "SDL-1.2.14_ag/Symbian/EBasicApp.cpp": "a1697ff68fcbe83715f81d93309a32f28db30b6889661b066a102efd061b764c",
     "SDL-1.2.14_ag/Symbian/SDLSXXView.cpp": "4f94fb504530f4cf868cb889ae7696aa7bc13c8af48596677c09419d3f54d1fd",
@@ -28,5 +28,5 @@
     "SDL_epocvideo.o": "119775e7db24ab371022b341ba5dc5b5abe3335222da10bbeedc113a684c696d",
     "SDL_epocevents.o": "00aa37ab0221315e92998b19c23f019fffbbea743981eb4dc39c0ae742f8d4b5"
   },
-  "linked_exe_sha256": "7a8b4416fe596b7fa91905fbee2e839c92d497177f09cb778f394069c4f8af02"
+  "linked_exe_sha256": "a71078ca94b55e3da46931f69683f4344443390166aebc095051bdd54e7b1939"
 }

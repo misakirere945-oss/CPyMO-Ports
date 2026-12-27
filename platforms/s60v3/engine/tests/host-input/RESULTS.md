@@ -20,12 +20,20 @@ public update from 1.1.2 is 1.1.3, as recorded in the signed manifest below.
   direction releases across focus loss, and duplicate filtering in SDL.
   The backend sees no UI action from the consumed release, and the first
   new press works whether the key was released before or after player exit.
-- MO, MO1 and MO2 are blocked before loading scripts or opening PCM. A
-  native OK, Back or an unavailable dialog cannot start a legacy game. A
-  fallback notice accepts the first fresh tap after a queued or held key.
-  A host replay of the selector with two launch keys and three simulated
-  native responses ran 30 cases. Unconverted launches left the list intact.
-  The converted control reached its title with music and voice.
+- Restored the 1.1.2 legacy script prompt. A host replay exercised 30
+  launches with two launch keys and three simulated native results per
+  configuration. MO, MO1 and MO2 request a warning. Back stays on the
+  selector, Continue tries the original scripts, and a failed native
+  dialog falls back to the in-game choice. All 16 fallback combinations
+  passed with sanitizers. The converted control reached its title with
+  music and voice.
+- In isolated EKA2L1 (Nokia 6700s, FP2, English), the extracted payloads
+  from 1.1.2 and this signed build displayed identical native prompts
+  for the same unconverted 320x240 MO2 sample. Back returned to the list
+  and Continue launched it with incorrect menu graphics. On 1.1.3 a
+  single held center key left the warning visible. A second distinct
+  center press could accept Continue. The converted copy opened normally.
+  These are emulator observations, not physical-device results.
 - Ordinary #se now checks SE volume. Of 32 local interpreter-to-PCM tests
   with a generated WAV, the previous candidate missed two effects when
   voice was muted. All 32 passed here, including loop, skip and voice cases.
@@ -78,6 +86,6 @@ public update from 1.1.2 is 1.1.3, as recorded in the signed manifest below.
 
 | Artifact | SHA-256 |
 | --- | --- |
-| CPyMO_S60v3_1.1.3.sisx | `f5960394600e7fb57f840ab4aa5b18831b2d940001fdfa5518617ee7bf5c3ec2` |
-| Packaged cpymo_font_trial.exe | `7a8b4416fe596b7fa91905fbee2e839c92d497177f09cb778f394069c4f8af02` |
-| Linked ESDL_cpymo.lib | `a6f230afda3652f5356d980ebfb869e5e437549d4b03e26616a5a2d3b0445b0e` |
+| CPyMO_S60v3_1.1.3.sisx | `d4cdde53ba0152b6e6b8ee38ead59cc0693750684438e9c1e08b24b0a58e1d49` |
+| Packaged cpymo_font_trial.exe | `a71078ca94b55e3da46931f69683f4344443390166aebc095051bdd54e7b1939` |
+| Linked ESDL_cpymo.lib | `5c805a37f91ca623e18222862644918a1ee8880700206584591bebfc69cf40d6` |
