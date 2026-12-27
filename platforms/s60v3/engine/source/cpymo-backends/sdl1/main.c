@@ -464,7 +464,6 @@ cpymo_game_selector_item *get_game_list(const char *game_selector_dir)
 #ifdef ENABLE_EXIT_CONFIRM
 #include "../../cpymo/cpymo_msgbox_ui.h"
 #include "../../cpymo/cpymo_localization.h"
-#include "../../cpymo/cpymo_localization.h"
 static error_t cpymo_exit_confirm(struct cpymo_engine *e, void *data, bool exit)
 {
     *(bool *)data = false;

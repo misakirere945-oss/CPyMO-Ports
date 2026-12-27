@@ -6,6 +6,7 @@
 #include <string.h>
 #include "cpymo/cpymo_engine.h"
 #include "cpymo/cpymo_interpreter.h"
+#include "cpymo/cpymo_hash_flags.h"
 #include "cpymo/cpymo_localization.h"
 #include "cpymo/cpymo_config_ui.h"
 #include "cpymo/cpymo_list_ui.h"
@@ -565,6 +566,14 @@ int main(int argc, char **argv)
     panel_test(320, 59, 181);
     panel_test(640, 119, 180);
     puts("PASS: integral and scaled dialogue panels cover the last row and keep their top");
+    cpymo_hash_flags flags;
+    cpymo_hash_flags_init(&flags);
+    const cpymo_hash_flag read_id = UINT64_C(0xe100000080000011);
+    assert(cpymo_hash_flags_add(&flags, read_id) == CPYMO_ERR_SUCC);
+    assert(cpymo_hash_flags_check(&flags, read_id));
+    assert(!cpymo_hash_flags_check(&flags, read_id + 1));
+    cpymo_hash_flags_free(&flags);
+    puts("PASS: read markers with high bits set in either word survive lookup");
     script_gate_tests();
 #ifdef CPYMO_TEST_MAIN_LOOP
     sound_effect_tests();
