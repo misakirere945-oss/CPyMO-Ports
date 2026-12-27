@@ -401,8 +401,67 @@ static void panel_test(int w, int h, int top)
     memset(say, 0, sizeof(*say));
 }
 
-int main(void)
+#ifdef CPYMO_TEST_MAIN_LOOP
+/* Separate process: drive the actual main loop after its initial draw.
+ * Keep the real event queue, snapshots and engine update. A non-navigation
+ * Ctrl tap leaves the selector idle on both transitions. */
+extern int cpymo_unused_application_main(int argc, char **argv);
+extern int __real_SDL_PollEvent(SDL_Event *);
+extern void __real_SDL_Delay(Uint32);
+static bool loop_test;
+static int polls, pending_seen, drained_seen, sleeps;
+static enum { WARMUP, SEND_DOWN, SEND_UP, END_PUMP, EXPECT_DOWN, EXPECT_UP } phase;
+int __wrap_SDL_PollEvent(SDL_Event *ev)
 {
+    if (!loop_test) return __real_SDL_PollEvent(ev);
+    assert(++polls < 60);
+    if (phase == SEND_DOWN || phase == SEND_UP) {
+        const bool down = phase == SEND_DOWN;
+        memset(ev, 0, sizeof(*ev));
+        ev->key.type = down ? SDL_KEYDOWN : SDL_KEYUP;
+        ev->key.state = down ? SDL_PRESSED : SDL_RELEASED;
+        ev->key.keysym.sym = SDLK_LCTRL;
+        phase = down ? SEND_UP : END_PUMP;
+        return 1;
+    }
+    if (phase == END_PUMP) {
+        phase = EXPECT_DOWN;
+    } else if (phase == EXPECT_DOWN) {
+        assert(cpymo_s60_input_pending());
+        assert(engine.input.skip && sleeps == 0);
+        ++pending_seen;
+        phase = EXPECT_UP;
+    } else if (phase == EXPECT_UP) {
+        assert(!cpymo_s60_input_pending());
+        assert(!engine.input.skip && sleeps == 1);
+        ++drained_seen;
+        cpymo_s60_request_exit();
+    }
+    return 0;
+}
+void __wrap_SDL_Delay(Uint32 ms)
+{
+    if (!loop_test) { __real_SDL_Delay(ms); return; }
+    assert(ms == 16);
+    if (phase == WARMUP) { phase = SEND_DOWN; return; }
+    assert(!cpymo_s60_input_pending());
+    assert(phase == EXPECT_UP && pending_seen == 1);
+    ++sleeps;
+}
+
+#endif
+
+int main(int argc, char **argv)
+{
+#ifdef CPYMO_TEST_MAIN_LOOP
+    if (argc == 2 && !strcmp(argv[1], "--idle-loop")) {
+        loop_test = true;
+        assert(cpymo_unused_application_main(1, argv) == 0);
+        assert(pending_seen == 1 && drained_seen == 1 && sleeps == 1);
+        puts("PASS: main loop skips idle delay before queued key-up and resumes 16 ms after drain");
+        return 0;
+    }
+#endif
     assert(SDL_Init(SDL_INIT_VIDEO)==0);
     framebuffer=SDL_CreateRGBSurface(SDL_SWSURFACE,320,240,16,0xf800,0x07e0,0x001f,0);
     assert(framebuffer);assert(cpymo_backend_font_init(NULL)==CPYMO_ERR_SUCC);

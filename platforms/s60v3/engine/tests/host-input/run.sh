@@ -29,13 +29,14 @@ files=()
 for file in "$root"/source/cpymo-backends/sdl1/*.c; do
     if [[ "$file" != */main.c ]]; then files+=("$file"); fi
 done
-cc "${flags[@]}" "$out/main.o" "$root"/source/cpymo/*.c "${files[@]}" \
+cc "${flags[@]}" -DCPYMO_TEST_MAIN_LOOP "$out/main.o" "$root"/source/cpymo/*.c "${files[@]}" \
     "$root/tests/host-ui/native_stub.c" "$root/tests/host-input/check_input.c" \
-    -Wl,--wrap=SDL_GetKeyState,--wrap=cpymo_s60_movie_start,--wrap=cpymo_s60_movie_result \
+    -Wl,--wrap=SDL_PollEvent,--wrap=SDL_Delay,--wrap=SDL_GetKeyState,--wrap=cpymo_s60_movie_start,--wrap=cpymo_s60_movie_result \
     -l:libSDL-1.2.so.0 -lm -o "$out/check-input"
 (
     cd "$out"
     SDL_VIDEODRIVER=dummy ./check-input | tee input.log
+    SDL_VIDEODRIVER=dummy ./check-input --idle-loop | tee idle-loop.log
 )
 python3 "$root/tests/host-input/check_native_movie.py" "$sdl_include" | tee "$out/native-movie.log"
 printf '%s\n' "$out"

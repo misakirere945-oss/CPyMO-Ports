@@ -75,6 +75,9 @@ static void ws(int type, int scan) {
 ''' + ws + r'''
     if (type==EEventKeyDown || type==EEventKeyUp) {
         SDL_keysym key={};
+        // The real EBasicApp.cpp block above handles Device1 and returns.
+        // Only the left softkey and the direction use this SDL fallback.
+        assert(scan==EStdKeyDownArrow || scan==EStdKeyDevice0);
         key.sym=scan==EStdKeyDownArrow ? SDLK_DOWN : SDLK_SPACE;
         SDL_PrivateKeyboard(type==EEventKeyDown ? SDL_PRESSED : SDL_RELEASED,&key);
     }
@@ -86,6 +89,7 @@ static void drain() {
 }
 static void check_key(int scan, int button, int timing) {
     ws(EEventKeyDown,scan); drain();
+    if(scan==EStdKeyDevice1) assert(SDL_GetKeyState(NULL)[SDLK_ESCAPE]);
     assert(snapshot()==(8|button));
     if(timing<3 || timing==5) {
         movie=true;
@@ -102,7 +106,10 @@ static void check_key(int scan, int button, int timing) {
         if(timing==1) ws(EEventKeyUp,scan);
         movie=false;
         cpymo_s60_input_reset();
-        if(timing==5) assert(!cpymo_s60_input_key_event(SDLK_ESCAPE,true));
+        if(timing==5) {
+            assert(scan==EStdKeyDevice1 && button==1);
+            assert(!cpymo_s60_input_key_event(SDLK_ESCAPE,true));
+        }
         if(timing==2 || timing==5) ws(EEventKeyUp,scan);
     } else {
         cpymo_s60_input_reset(); query=true;

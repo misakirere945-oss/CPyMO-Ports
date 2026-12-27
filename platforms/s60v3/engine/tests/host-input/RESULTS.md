@@ -1,13 +1,15 @@
 # S60v3 1.1.3 candidate checks — 2026-12-27
 
 These results cover the signed candidate below. Physical installation and
-gameplay on the maintainer’s E63 are pending.
+gameplay on the maintainer’s E63 are pending. The contributor’s local
+1.1.4 test build predates the maintainer’s version decision. The intended
+public update from 1.1.2 is 1.1.3, as recorded in the signed manifest below.
 
 ## Host regression
 
 - Re-ran the 19 original input groups on PR #3 at
   `f8150818ac491d38c1f675d2fb68d195f3eab7be`. The expanded candidate suite
-  passed 32/32 normally and 32/32 with ASan and UBSan, leak detection enabled.
+  passed 33/33 normally and 33/33 with ASan and UBSan, leak detection enabled.
 - Checked both release/navigation orders, two successive confirmations and
   cancellations, image choices, dialogue cancel-to-confirm, focus and modal
   resets, movie and game boundaries, physical release after held keys, E63
@@ -21,6 +23,10 @@ gameplay on the maintainer’s E63 are pending.
 - Reproduced a swallowed confirmation in the fallback legacy dialog on `ee003f7`.
   For both held and queued opening releases, a fresh OK now activates
   Back or Continue exactly once. The prompt and default choice are unchanged.
+- Ran the real application loop in a separate host process with a scripted
+  SDL event pump. A queued key-up incurred no idle wait, then the empty
+  queue resumed the 16 ms delay. The native movie replay also checks that
+  Device1 reaches Escape before the fallback for other keys.
 - Verified that held keys alone do not prevent the normal idle wait, and
   that the pending flag clears on the final release, focus loss or reset.
   In a local SDL host replay of 90 same-poll dialogue taps per build, both

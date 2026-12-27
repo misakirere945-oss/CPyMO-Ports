@@ -22,6 +22,9 @@ LeakSanitizer, use `ASAN_OPTIONS=detect_leaks=0` (other checks remain enabled).
 
 ## Covered behavior
 
+- The application entry point runs in an isolated process with a scripted
+  SDL event pump and a delay observer. A down/up pair is queued in one poll.
+  There is no sleep between updates and exactly one 16 ms wait after release.
 - Idle wait eligibility after a short tap, a held press, queued navigation,
   a focus transition and a modal reset. Each update still consumes at most
   one transition. A queued release needs no extra idle sleep.
