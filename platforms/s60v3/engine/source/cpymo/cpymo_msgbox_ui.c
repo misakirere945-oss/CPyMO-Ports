@@ -28,7 +28,6 @@ typedef struct {
 #ifdef S60V3
 	bool outline_unselected;
 	bool legacy_choice;
-	bool ignore_initial_ok_release;
 	cpymo_backend_text message_detail;
 	float message_ink[2][4];
 #endif
@@ -161,12 +160,6 @@ static error_t cpymo_msgbox_ui_update(cpymo_engine *e, void *ui_data, float dt)
 		cpymo_engine_request_redraw(e);
 	}
 	else if (CPYMO_INPUT_JUST_RELEASED(e, ok) && ui->selection != -1) {
-#ifdef S60V3
-		if (ui->ignore_initial_ok_release) {
-			ui->ignore_initial_ok_release = false;
-			return CPYMO_ERR_SUCC;
-		}
-#endif
 		cpymo_engine_request_redraw(e);
 		return cpymo_msgbox_ui_okcancel_finish(e, !ui->selection);
 	}
@@ -379,8 +372,9 @@ static error_t cpymo_msgbox_ui_enter_with_size(
 	ui->cancel_label = back_label ? back_label : l->msgbox_cancel;
 #ifdef S60V3
 	ui->outline_unselected = false;
+	/* cpymo_ui_enter already quarantines held keys through release.
+	 * The old snapshot must not suppress the next fresh confirmation. */
 	ui->legacy_choice = back_label != NULL;
-	ui->ignore_initial_ok_release = ui->legacy_choice && e->input.ok;
 	ui->message_detail = NULL;
 #endif
 

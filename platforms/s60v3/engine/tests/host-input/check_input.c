@@ -9,6 +9,7 @@
 #include "cpymo/cpymo_list_ui.h"
 #include "cpymo/cpymo_save_global.h"
 #include "cpymo/cpymo_movie.h"
+#include "cpymo/cpymo_msgbox_ui.h"
 #include "cpymo-backends/sdl1/cpymo_s60_app.h"
 extern cpymo_engine engine;
 extern SDL_Surface *framebuffer;
@@ -266,6 +267,57 @@ static void keyboard_tests(void)
     puts("PASS: consecutive Escape and Menu taps retain both cancel releases");
 }
 
+static int legacy_calls;
+static bool legacy_continue;
+static error_t choose_legacy(cpymo_engine *e, void *data, bool proceed)
+{
+    assert(e == &engine && !data && !cpymo_ui_enabled(e));
+    ++legacy_calls;
+    legacy_continue = proceed;
+    return CPYMO_ERR_SUCC;
+}
+
+static void legacy_dialog_case(SDLKey opening, SDLKey confirm, bool proceed, bool queued_up)
+{
+    baseline();
+    legacy_calls = 0;
+    assert(!cpymo_ui_enabled(&engine));
+    event(opening, true);
+    sample();
+    assert(engine.input.ok);
+    if (queued_up) event(opening, false);  /* snapshot still sees OK */
+    assert(cpymo_msgbox_ui_enter_s60_legacy_choice(&engine,
+        cpymo_str_pure("Old script\nConversion available"), choose_legacy) == CPYMO_ERR_SUCC);
+    step(.6f);
+    if (!queued_up) {
+        assert(!event(opening, true));
+        assert(!event(opening, false));
+    }
+    step(.016f);
+    assert(!legacy_calls && cpymo_ui_enabled(&engine));
+    if (proceed) {
+        tap(SDLK_DOWN);  /* default is Back */
+        step(.016f);
+        step(.016f);
+    }
+    tap(confirm);
+    step(.016f);
+    assert(!legacy_calls && cpymo_ui_enabled(&engine));
+    step(.016f);
+    assert(legacy_calls == 1 && legacy_continue == proceed && !cpymo_ui_enabled(&engine));
+    baseline();
+}
+
+static void legacy_dialog_tests(void)
+{
+    legacy_dialog_case(SDLK_RETURN, SDLK_RETURN, false, false);
+    legacy_dialog_case(SDLK_g, SDLK_5, true, false);
+    puts("PASS: fallback dialog ignores the opening hold and accepts the first fresh Back or Continue tap");
+    legacy_dialog_case(SDLK_5, SDLK_KP5, false, true);
+    legacy_dialog_case(SDLK_RETURN, SDLK_g, true, true);
+    puts("PASS: queued opening OK-up cannot swallow a fresh fallback dialog confirmation");
+}
+
 static void game_boundary_test(void)
 {
     baseline();
@@ -304,6 +356,6 @@ int main(void)
     engine.gameconfig.imagesize_w=320;engine.gameconfig.imagesize_h=240;engine.gameconfig.fontsize=16;engine.gameconfig.textspeed=3;
     memcpy(engine.gameconfig.platform,"s60v3",6);engine.assetloader.gamedir=".";engine.assetloader.game_config=&engine.gameconfig;
     baseline();config_tests();choice_tests();focus_edge_tests();movie_and_softkey_tests();
-    image_choice_test();keyboard_tests();game_boundary_test();
+    image_choice_test();keyboard_tests();legacy_dialog_tests();game_boundary_test();
     cpymo_select_img_free(&engine.select_img);baseline();cpymo_backend_font_free();SDL_FreeSurface(framebuffer);SDL_Quit();return 0;
 }

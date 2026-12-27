@@ -38,6 +38,8 @@ LeakSanitizer, use `ASAN_OPTIONS=detect_leaks=0` (other checks remain enabled).
   before delivery; unrelated events and fresh navigation/confirmation survive.
 - Modal, focus and movie resets quarantine held keys beyond the repeat delay.
   A real key-up rearms the key without triggering a release action.
+- The fallback legacy dialog quarantines an opening OK hold or queued release.
+  Its first fresh confirmation activates Back or Continue exactly once.
 - Focus loss/regain cannot synthesize confirmation, cancel or shortcut releases.
   Snapshots carry an input epoch; engine updates stop while input is inactive.
 - The actual movie UI returns to its parent without carrying pending or held
