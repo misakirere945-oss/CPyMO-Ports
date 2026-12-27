@@ -28,12 +28,18 @@ def reject(path):
     raise AssertionError(f'Unexpectedly accepted {path}')
 
 
-print('PASS: rebuilt ESDL_cpymo.lib', check_archive(rebuilt, bin_dir))
+rebuilt_hash = check_archive(rebuilt, bin_dir)
+print('PASS: rebuilt ESDL_cpymo.lib', rebuilt_hash)
 reject(stock)
 for legacy in sys.argv[1:]:
     reject(Path(legacy).resolve())
 with TemporaryDirectory() as work:
     folder = Path(work)
+    unusual = folder / '-override with spaces;($).lib'
+    shutil.copyfile(rebuilt, unusual)
+    if check_archive(unusual, bin_dir) != rebuilt_hash:
+        raise AssertionError('Custom library path was not treated as one operand')
+    print('PASS: literal override path')
     stale = folder / 'renamed.lib'
     shutil.copyfile(stock, stale)
     reject(stale)

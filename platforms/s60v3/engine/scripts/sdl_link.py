@@ -17,8 +17,12 @@ _REBUILD = ('Rebuild ESDL_cpymo.lib with sdl_exit_fix/build_sdl_exit_fix.py '
 
 
 def _dump(bin_dir, flags, path):
-    cmd = [bin_dir / 'arm-none-symbianelf-objdump', flags, path]
-    return subprocess.check_output(cmd, timeout=90).decode('latin-1')
+    # The override is only an input file. Pin the tool to GCCE and pass the
+    # resolved path as one operand after the option terminator, without a shell.
+    result = subprocess.run(
+        [bin_dir / 'arm-none-symbianelf-objdump', flags, '--', path.resolve()],
+        shell=False, check=True, stdout=subprocess.PIPE, timeout=90)
+    return result.stdout.decode('latin-1')
 
 
 def check_archive(path, bin_dir):
