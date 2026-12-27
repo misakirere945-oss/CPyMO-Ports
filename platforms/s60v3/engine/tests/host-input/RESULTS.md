@@ -7,7 +7,7 @@ gameplay on the maintainer’s E63 are pending.
 
 - Re-ran the 19 original input groups on PR #3 at
   `f8150818ac491d38c1f675d2fb68d195f3eab7be`. The expanded candidate suite
-  passed 30/30 normally and 30/30 with ASan and UBSan, leak detection enabled.
+  passed 32/32 normally and 32/32 with ASan and UBSan, leak detection enabled.
 - Checked both release/navigation orders, two successive confirmations and
   cancellations, image choices, dialogue cancel-to-confirm, focus and modal
   resets, movie and game boundaries, physical release after held keys, E63
@@ -21,6 +21,15 @@ gameplay on the maintainer’s E63 are pending.
 - Reproduced a swallowed confirmation in the fallback legacy dialog on `ee003f7`.
   For both held and queued opening releases, a fresh OK now activates
   Back or Continue exactly once. The prompt and default choice are unchanged.
+- Verified that held keys alone do not prevent the normal idle wait, and
+  that the pending flag clears on the final release, focus loss or reset.
+  In a local SDL host replay of 90 same-poll dialogue taps per build, both
+  builds advanced on the second update. The revised loop skipped one 16 ms
+  sleep per tap. This is a host scheduling check, not a phone latency claim.
+- Checked the top and bottom of opaque 540 x 100, 640 x 119 and 320 x 59
+  dialogue panels. On a local 320 x 240 story replay (375 frames each with
+  fresh and existing progress), only bottom-row pixels changed in 250 frames
+  per run. Glyph bounds are now computed on first query and then cached.
 - All three startup checks and three background, resume and exit cases passed.
   Seven UI BMPs matched main at
   `a6dd8421c54dc4dd8f83faad5d3c2e8afa45d9d6` byte for byte using the same
@@ -51,6 +60,6 @@ gameplay on the maintainer’s E63 are pending.
 
 | Artifact | SHA-256 |
 | --- | --- |
-| CPyMO_S60v3_1.1.3.sisx | `4050818e6d7c25e940b4eadcef4bbd14b79a4df0764eb146beb3070156208dcf` |
-| Packaged cpymo_font_trial.exe | `b06cb7d233413c074f4ece1bb2aee2025147b108370a504477fbb83e771d80fe` |
-| Linked ESDL_cpymo.lib | `514a5b15eca9d0498e6adff3c4e6d68b6a3720b1d1f2396e263268a62cb66b3b` |
+| CPyMO_S60v3_1.1.3.sisx | `d8616dd7cebd907c8896d8b0ae559c531009e3f0c3c5133c8f1765fa6d0eeda1` |
+| Packaged cpymo_font_trial.exe | `fcd032e62b842c4ca6e7c0404ad86311bf907d35082ddf9dc14d00eeebba46e5` |
+| Linked ESDL_cpymo.lib | `872c5b30f411513861b03d4812f8f562190e3c403c560d3e81fb329ea8f85b77` |
