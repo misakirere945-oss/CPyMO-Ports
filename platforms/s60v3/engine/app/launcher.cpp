@@ -15,6 +15,7 @@
 #include <aknquerydialog.h>
 #include <cpymo_font_trial.rsg>
 #include "../source/cpymo-backends/sdl1/cpymo_s60_diagnostics.h"
+#include "../source/cpymo/cpymo_s60_version.h"
 extern "C" int SDL_main(int argc, char **argv);
 extern "C" void cpymo_s60_input_reset(void);
 
@@ -178,7 +179,7 @@ public:
             else
                 setvbuf(stdout, log_buffer, _IOFBF, sizeof(log_buffer));
         }
-        printf("[App] CPyMO S60v3 1.2.2 startup.\n");
+        printf("[App] CPyMO S60v3 " CPYMO_S60_VERSION " startup.\n");
         char program[]="cpymo";char *args[]={program,0};
         int result=SDL_main(1,args);
         cpymo_s60_exit_stage(3);

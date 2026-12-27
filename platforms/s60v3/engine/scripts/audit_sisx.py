@@ -5,12 +5,15 @@ follow the recovered GnuPoc makesis-4 sisfield.h, not filesystem enumeration.
 """
 from pathlib import Path
 import json,struct,zlib,hashlib,sys
+from s60_version import PACKAGE_NAME, VERSION, verify_exe_version
 from startup_asset import checked_startup, verify_embedded_startup
 canonical_startup = checked_startup()
 embedded_startup_sha256 = None
 R=Path(sys.argv[1]).resolve()
 expected=json.loads((R/'EXPECTED_PAYLOAD.json').read_text())
-p=R/(sys.argv[2] if len(sys.argv)>2 else f"CPyMO_S60v3_{expected['version']}.sisx");b=p.read_bytes()
+if expected['version'] != VERSION or int(expected['uid'],16) != 0xE93C60A3:
+ raise ValueError('Expected payload is for a different S60v3 version or UID')
+p=R/(sys.argv[2] if len(sys.argv)>2 else PACKAGE_NAME+'.sisx');b=p.read_bytes()
 def fields(data):
  out=[];o=0
  while o<len(data):
@@ -55,6 +58,7 @@ for rec in records:
  assert digest==wanted['sha256'],dest
  if dest.lower().endswith('.exe'):
   assert embedded_startup_sha256 is None, 'Unexpected second executable'
+  verify_exe_version(payload)
   embedded_startup_sha256=verify_embedded_startup(payload,canonical_startup)
  assert '/python/' not in dest.replace('\\','/').lower(),dest
  rows.append({'destination':dest,'operation':op,'options':options,'data_index':index,'bytes':len(payload),'sha256':digest,'matches_predeclared_expected':True})
