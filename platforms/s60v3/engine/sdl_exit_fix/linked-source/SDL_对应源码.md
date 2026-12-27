@@ -4,7 +4,7 @@
 
 - [确切源码归档](https://codeload.github.com/JigokuMaster/symbian-sdl-libs/tar.gz/ff5a4e52ad8762e46ba5c3e15142b879bca0f76f)
 - 构建时核对的上游归档 SHA-256 为 e467ff5e0ef8290edac9180e283db4546c231e4aedf71ca62dc65469e3a0c00d，与构建环境原归档逐字节一致。
-- 实际链接的 ESDL_cpymo.lib SHA-256 为 d82d5f05c7ee830d35c74b3285d68b85ff6119015ac91bff92711f340b7b6053。核验文件记录了本次构建的四个替换成员及最终 EXE 的哈希。自建归档可能因时间戳、编译路径等产生不同哈希。
+- 实际链接的 ESDL_cpymo.lib SHA-256 为 1d991ee900ea55bb7894a75ecbcf01b03ddcd84e43a9751164eac39e5e34c360。核验文件记录了本次构建的四个替换成员及最终 EXE 的哈希。自建归档可能因时间戳、编译路径等产生不同哈希。
 
 ## 取得完整的对应源码树
 
@@ -12,7 +12,7 @@
 
 1. 下载并校验归档，解压后进入包含 SDL-1.2.14_ag/ 的目录。
 2. 在该目录对未修改的树执行 `patch -p1 --batch --fuzz=0 -i /绝对路径/SDL-1.2.14_ag-linked-sources.patch`。
-3. 得到的 SDL-1.2.14_ag/ 源码树含 Open C 适配和 CPyMO 启动、绘制、前后台输入隔离、Fn+0 按下与松开、视频交接和横屏锁定改动。已从原归档实测重放，六个有差异的文件均与实际编译输入逐字节一致。具体 SHA-256 见 SDL_SOURCE_VERIFICATION.json。
+3. 得到的 SDL-1.2.14_ag/ 源码树含 Open C 适配和 CPyMO 启动、绘制、前后台输入隔离、Fn+0 按下与松开、视频和系统对话框返回时的松键处理，以及横屏锁定改动。已从原归档实测重放，六个有差异的文件均与实际编译输入逐字节一致。具体 SHA-256 见 SDL_SOURCE_VERIFICATION.json。
 
 如果已有 1.1.2 的完整对应源码，只需再打上 CPyMO 源码包中的 `sdl_exit_fix/sdl-input-focus.patch`。1.1.3 的合并补丁已包含这一步。
 

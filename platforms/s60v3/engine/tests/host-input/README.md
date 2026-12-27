@@ -6,7 +6,8 @@ than mixing a queued press with SDL's final state at the end of a pump. The
 first direction press is immediate; holds retain the original 500 ms / 50 ms
 repeat timings. Widget layouts, fonts, assets and key mappings are unchanged.
 
-On a host with a C compiler, SDL 1.2 headers and `libSDL-1.2.so.0`:
+On a host with Python 3, C and C++98 compilers, SDL 1.2 headers and
+`libSDL-1.2.so.0`, run the following.
 
 ```sh
 mkdir -p /tmp/cpymo-test-output
@@ -41,13 +42,21 @@ LeakSanitizer, use `ASAN_OPTIONS=detect_leaks=0` (other checks remain enabled).
   Snapshots carry an input epoch; engine updates stop while input is inactive.
 - The actual movie UI returns to its parent without carrying pending or held
   input across the player boundary.
+- Window Server replays exercise the native foreground, movie and query
+  handlers against the input backend. Releasing the right softkey before
+  resume, after resume or after the player closes must leave the next tap
+  usable. Checks include direction keys, both dialog softkeys and a key-up
+  filtered as a duplicate by SDL.
 
 ## Native integration
 
 `main.c` respects rejected events before processing selector shortcuts. Native
 Symbian foreground notifications call `cpymo_s60_input_focus`, because this SDL
 port does not emit `SDL_ACTIVEEVENT` on that path. Reset drains keyboard events
-without recursively pumping native events. Rebuild SDL with
+without recursively pumping native events. A physical softkey release
+consumed by the player or a native dialog clears the quarantine through
+`cpymo_s60_input_consumed_release`. It never selects or cancels a row.
+Rebuild SDL with
 `sdl_exit_fix/build_sdl_exit_fix.py`. Synthetic Fn+0 supplies a complete down/up
 pair and follows the same ordered path as physical keys.
 
@@ -58,7 +67,7 @@ acceptance is a separate device check.
 ## GCCE archive and link regression
 
 From the engine directory with the FP1 toolchain activated, run the following.
-An optional argument to the archive test is a known pre-fix ESDL_cpymo.lib.
+Pass any known older SDL archive paths as extra arguments to the archive test.
 
 ```sh
 CPYMO_UNSIGNED_ONLY=1 python3 scripts/build_candidate.py
@@ -70,6 +79,6 @@ python3 scripts/audit_sisx.py package CPyMO_S60v3_1.1.3.sis
 
 The test uses actual ARM archives, including a renamed stock library, a
 decoy reference and duplicate application objects. Both successful builds
-must inspect the callback and the final ELF. Check `build/sdl-link.json` after
+must inspect both native callbacks and the final ELF. Check `build/sdl-link.json` after
 each run. Its archive SHA-256 must match the supplied library, and `override`
 must change from false to true. The archive test uses temporary copies.

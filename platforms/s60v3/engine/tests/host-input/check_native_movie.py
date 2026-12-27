@@ -150,4 +150,5 @@ with tempfile.TemporaryDirectory() as d:
                     root/'source/cpymo-backends/sdl1/cpymo_backend_input.c'], cwd=tmp, check=True)
     subprocess.run(['c++', '-std=c++98', *flags, 'events.cpp', 'cpymo_backend_input.o',
                     'probe.o', '-l:libSDL-1.2.so.0', '-o', 'check'], cwd=tmp, check=True)
-    subprocess.run([tmp/'check'], cwd=tmp, env=dict(os.environ, SDL_VIDEODRIVER='dummy'), check=True)
+    subprocess.run(['./check'], cwd=tmp, shell=False, check=True,
+                   env=dict(os.environ, SDL_VIDEODRIVER='dummy'))

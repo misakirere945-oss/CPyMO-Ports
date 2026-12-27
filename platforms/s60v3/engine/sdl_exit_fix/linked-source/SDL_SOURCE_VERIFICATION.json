@@ -2,9 +2,9 @@
   "upstream_url": "https://codeload.github.com/JigokuMaster/symbian-sdl-libs/tar.gz/ff5a4e52ad8762e46ba5c3e15142b879bca0f76f",
   "upstream_commit": "ff5a4e52ad8762e46ba5c3e15142b879bca0f76f",
   "upstream_archive_sha256": "e467ff5e0ef8290edac9180e283db4546c231e4aedf71ca62dc65469e3a0c00d",
-  "actual_linked_archive_sha256": "d82d5f05c7ee830d35c74b3285d68b85ff6119015ac91bff92711f340b7b6053",
+  "actual_linked_archive_sha256": "1d991ee900ea55bb7894a75ecbcf01b03ddcd84e43a9751164eac39e5e34c360",
   "replay_checked_files": {
-    "SDL-1.2.14_ag/Symbian/EBasicApp.cpp": "b89aeb94eff85a4e547b4059c0344805a363b5e6dfcc305afcc89cedcd7ed46f",
+    "SDL-1.2.14_ag/Symbian/EBasicApp.cpp": "a1697ff68fcbe83715f81d93309a32f28db30b6889661b066a102efd061b764c",
     "SDL-1.2.14_ag/Symbian/SDLSXXView.cpp": "4f94fb504530f4cf868cb889ae7696aa7bc13c8af48596677c09419d3f54d1fd",
     "SDL-1.2.14_ag/Symbian/s60v3/ESDL_S60V3.mmp": "2749ea3f2f5ef53dee3d0e0d4fb8e98da37689e9fe9497f1d0c7a81a680b8d39",
     "SDL-1.2.14_ag/src/video/symbian/SDL_epocevents.cpp": "07446431887f9140488d4b94b7885bd22e585abae3cca275285b10a808746265",
@@ -19,14 +19,14 @@
     "SDL-1.2.14_ag/src/video/symbian/SDL_epocvideo.cpp",
     "SDL-1.2.14_ag/src/video/symbian/sdl_epocvideo_s60v3.inl"
   ],
-  "source_tree_patch_sha256": "ca8cdc14bb7d07e69fdf9856824eff49b18237d895316af5b94ac7a057c671a3",
+  "source_tree_patch_sha256": "3eaa53a88df375d1b6f07d46808c4229ff3eedee2b2fdca70722114f7711d794",
   "s60v3_version": "1.1.3",
   "archive_members": 54,
   "rebuilt_members_sha256": {
-    "EBasicApp.o": "2a9340d8c18bba05cdb28cd849a09513e64607343d6cb017d03478aacd3906f7",
+    "EBasicApp.o": "c5dd5705b2e4b8b942f43130977244d93d794deb8675b3ff7568739c159063c4",
     "SDLSXXView.o": "c1b572d5c22e61b1b09a1641ab5fe25f7e6326bce83678642b8ea0b15ec64f6f",
     "SDL_epocvideo.o": "119775e7db24ab371022b341ba5dc5b5abe3335222da10bbeedc113a684c696d",
     "SDL_epocevents.o": "00aa37ab0221315e92998b19c23f019fffbbea743981eb4dc39c0ae742f8d4b5"
   },
-  "linked_exe_sha256": "27aed34a7bdef0359f38b4a641cf3731b7a61bd001dc5b196530b13a2f1500b9"
+  "linked_exe_sha256": "186226d9a82331e2430acd52a350ca123794a4b34a8fde643994babe4feb6921"
 }

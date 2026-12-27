@@ -10,7 +10,7 @@
 
 重链接包包含应用源码、头文件、构建和重链接脚本、Symbian SDL 修改及验证记录。它能构建未签名的 ARMV5 E32 EXE，供替换 SDL 后重链接。正式发行构建必须使用已定稿的 320×240 启动图。需要替换素材的第三方自建版本可以自行准备有权使用的图片，并明确更新其配套校验值。
 
-默认构建会重编定制 SDL。设置 `CPYMO_SDL_LIBRARY` 时，脚本会检查归档中 `EBasicApp.o` 的原生前后台回调和 ARM 调用重定位。旧库或无法确认的归档会被拒绝。两种路径都强制重新链接，并核对链接映射、ARM ELF 中的实际调用和 EXE 中的版本。结果保存在 `build/sdl-link.json`。详见[归档及输入回归](../platforms/s60v3/engine/tests/host-input/README.md)。
+默认构建会重编定制 SDL。设置 `CPYMO_SDL_LIBRARY` 时，脚本会检查归档中 `EBasicApp.o` 的前后台切换和原生按键释放回调，以及两处 ARM 调用的重定位记录。旧库或无法确认的归档会被拒绝。两种路径都强制重新链接，并核对链接映射、ARM ELF 中的实际调用和 EXE 中的版本。结果保存在 `build/sdl-link.json`。详见[归档及输入回归](../platforms/s60v3/engine/tests/host-input/README.md)。
 
 同一发行页的 `CPyMO_S60v3_1.1.3_SDL_Corresponding_Source.zip` 提供已应用实际修改的 Symbian SDL 源码树和 LGPL 2.1 许可。静态链接的 libmad 随应用源码提供，并保留原作者署名和 GPL 许可。[libmad 源码及许可](../platforms/s60v3/engine/source/thirdparty/libmad/)
 

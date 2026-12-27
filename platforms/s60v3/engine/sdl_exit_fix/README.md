@@ -8,8 +8,12 @@ does not emit `SDL_ACTIVEEVENT` on that path. Queue cleanup must therefore happe
 at the native callback, even when focus is lost and regained inside one event
 pump. The reset drains pending SDL keyboard events and quarantines held keys
 until a physical key-up. An input epoch prevents resets from becoming release
-edges. Synthetic Fn+0 supplies a complete down/up pair. The existing exit,
-video handoff and landscape behavior is retained.
+edges. Synthetic Fn+0 supplies a complete down/up pair.
+
+`HandleWsEventL` forwards consumed softkey releases to
+`cpymo_s60_input_consumed_release` without enqueuing actions. SDL keeps the
+held state on movie focus loss until the physical key-up arrives. This lets
+the next real tap work even if a player or query consumed the release.
 
 `build_sdl_exit_fix.py` rebuilds four objects (EBasicApp, SDLSXXView,
 SDL_epocvideo and SDL_epocevents) from the retained FP1/Open C base. The
@@ -17,8 +21,8 @@ combined patch in `linked-source/` includes all four, the landscape include
 and the Open C MMP. Apply it once to pristine SDL. Use `sdl-input-focus.patch`
 only as a delta on the already patched 1.1.2 source.
 
-Both the default and custom-library builds check the native handler, the
-selected members in the link map and the actual call in the fresh ARM ELF.
+Both the default and custom-library builds check both native handlers, the
+selected members in the link map and both calls in the fresh ARM ELF.
 See [regression instructions](../tests/host-input/README.md) and the
 [current verification record](linked-source/SDL_SOURCE_VERIFICATION.json).
 
