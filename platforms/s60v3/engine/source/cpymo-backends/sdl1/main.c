@@ -38,7 +38,6 @@
 #include "cpymo_s60_rgb565.h"
 #include "cpymo_s60_discovery.h"
 #include "../../cpymo/cpymo_msgbox_ui.h"
-#include "../../cpymo/cpymo_localization.h"
 #ifndef USE_GAME_SELECTOR
 #define USE_GAME_SELECTOR
 #endif
@@ -100,7 +99,6 @@ static bool current_full_screen;
 
 #ifdef S60V3
 static bool s60_in_selector = true;
-static bool s60_conversion_notice_pending;
 static bool s60_return_requested = false;
 static bool s60_font_restart_requested = false;
 static bool s60_exit_requested = false;
@@ -796,48 +794,42 @@ int main(int argc, char **argv)
             cpymo_gameconfig preflight_config;
             const bool config_loaded =
                 cpymo_engine_s60_read_gameconfig(&preflight_config, path) == CPYMO_ERR_SUCC;
-            if (config_loaded && cpymo_engine_s60_uses_legacy_script(&preflight_config)) {
-                /* Both softkeys dismiss the notice. Never load the game, even
-                 * when Avkon is unavailable or drawing the fallback fails. */
-                free(path);
-                if (!s60_in_selector) {
-                    s60_conversion_notice_pending = true;
-                    s60_return_requested = true;
-                } else {
-                    if (cpymo_s60_native_legacy_notice() < 0)
-                        cpymo_msgbox_ui_enter_s60_notice(&engine,
-                            cpymo_str_pure(cpymo_localization_get(&engine)->conversion_required));
-                    cpymo_engine_request_redraw(&engine);
+            int legacy_decision = 2;
+            if (s60_in_selector && config_loaded &&
+                cpymo_engine_s60_uses_legacy_script(&preflight_config)) {
+                legacy_decision = cpymo_s60_native_confirm_legacy_mo();
+                if (legacy_decision == 0) {
+                    // Keep the live list (including selection and key-repeat state).
+                    free(path);
                     prev_time = SDL_GetTicks();
                     continue;
                 }
-            } else {
-                cpymo_engine_free(&engine);
+            }
+            cpymo_engine_free(&engine);
+            memset(&engine, 0, sizeof(engine));
+            s60_engine_live = false;
+            err = cpymo_engine_s60_init_from_list(&engine, path,
+                config_loaded ? &preflight_config : NULL, legacy_decision);
+            if (err == CPYMO_ERR_SUCC) {
+                s60_engine_live = true;
+                err = after_start_game(&engine, path);
+            }
+            else {
+                /* engine_init unwinds its partially-created resources on failure,
+                   but the initialized audio system still belongs to the caller. */
+                cpymo_audio_free(&engine.audio);
                 memset(&engine, 0, sizeof(engine));
-                s60_engine_live = false;
-                err = cpymo_engine_s60_init_from_list(&engine, path,
-                    config_loaded ? &preflight_config : NULL);
-                if (err == CPYMO_ERR_SUCC) {
-                    s60_engine_live = true;
-                    err = after_start_game(&engine, path);
-                }
-                else {
-                    /* engine_init unwinds its partially-created resources on failure,
-                       but the initialized audio system still belongs to the caller. */
-                    cpymo_audio_free(&engine.audio);
-                    memset(&engine, 0, sizeof(engine));
-                }
-                free(path);
-                if (err != CPYMO_ERR_SUCC) {
-                    printf("[S60] game load failed: %s; returning to list\n", cpymo_error_message(err));
-                    s60_game_load_failed = true;
-                    s60_return_requested = true;
-                    err = CPYMO_ERR_SUCC;
-                }
-                else {
-                    prev_time = SDL_GetTicks();
-                    continue;
-                }
+            }
+            free(path);
+            if (err != CPYMO_ERR_SUCC) {
+                printf("[S60] game load failed: %s; returning to list\n", cpymo_error_message(err));
+                s60_game_load_failed = true;
+                s60_return_requested = true;
+                err = CPYMO_ERR_SUCC;
+            }
+            else {
+                prev_time = SDL_GetTicks();
+                continue;
             }
         }
         if (err != CPYMO_ERR_SUCC && !s60_in_selector) {
@@ -883,11 +875,7 @@ int main(int argc, char **argv)
             s60_exit_prompt_pending = s60_exit_prompt_open = false;
             set_clip_rect(SCREEN_WIDTH, SCREEN_HEIGHT);
             SDL_WM_SetCaption("CPyMO", "CPyMO");
-            if (s60_conversion_notice_pending) {
-                s60_conversion_notice_pending = false;
-                cpymo_msgbox_ui_enter_s60_notice(&engine,
-                    cpymo_str_pure(cpymo_localization_get(&engine)->conversion_required));
-            } else if (s60_game_load_failed) {
+            if (s60_game_load_failed) {
                 s60_game_load_failed = false;
                 cpymo_msgbox_ui_enter(&engine,
                     cpymo_str_pure("无法打开游戏，已返回列表。"), NULL, NULL);

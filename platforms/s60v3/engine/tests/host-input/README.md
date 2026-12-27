@@ -48,9 +48,9 @@ LeakSanitizer, use `ASAN_OPTIONS=detect_leaks=0` (other checks remain enabled).
   before delivery; unrelated events and fresh navigation/confirmation survive.
 - Modal, focus and movie resets quarantine held keys beyond the repeat delay.
   A real key-up rearms the key without triggering a release action.
-- The fallback conversion notice quarantines an opening OK hold or queued
-  release. Its first fresh confirmation dismisses it. MO, MO1 and MO2 are
-  blocked before loading. Exercise all three native results in the main loop.
+- The fallback legacy dialog quarantines an opening OK hold or queued release.
+  Its first fresh confirmation activates Back or Continue exactly once.
+  Test MO, MO1 and MO2 detection and all three native results in the main loop.
 - Ordinary #se follows the sound-effect volume with voice on or off. Looping
   effects and fast-forward keep their existing rules.
 - Focus loss/regain cannot synthesize confirmation, cancel or shortcut releases.

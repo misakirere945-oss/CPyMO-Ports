@@ -117,7 +117,7 @@ const cpymo_localization chs = {
 	"确定要退出游戏吗？"
 #ifdef S60V3
 	, "无法打开视频。\n请确认原视频可在系统播放器中播放。"
-	, "旧版脚本无法直接运行\n请用 PyMO Legacy Converter 转换"
+	, "返回"
 #endif
 };
 
@@ -185,7 +185,7 @@ const cpymo_localization cht = {
 	"確定要退出遊戲嗎？"
 #ifdef S60V3
 	, "無法開啟影片。\n請確認原影片可在系統播放器中播放。"
-	, "舊版腳本無法直接執行\n請用 PyMO Legacy Converter 轉換"
+	, "返回"
 #endif
 };
 
@@ -251,7 +251,7 @@ const cpymo_localization enu = {
 	"Are you sure you want to quit the game?"
 #ifdef S60V3
 	, "Could not open the video.\nCheck it in the system player."
-	, "Legacy scripts cannot run here.\nUse PyMO Legacy Converter first."
+	, "Back"
 #endif
 };
 

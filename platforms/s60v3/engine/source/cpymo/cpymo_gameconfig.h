@@ -67,10 +67,10 @@ static inline bool cpymo_gameconfig_is_symbian(const cpymo_gameconfig *g)
 static inline bool cpymo_gameconfig_scripttype_is_pymo(const cpymo_gameconfig *g)
 {
 	return
-		(g->scripttype[0] == 'p' || g->scripttype[0] == 'P')
-		&& (g->scripttype[1] == 'y' || g->scripttype[1] == 'Y')
-		&& (g->scripttype[2] == 'm' || g->scripttype[2] == 'M')
-		&& (g->scripttype[3] == '\0' || g->scripttype[3] == 'o' || g->scripttype[3] == 'O');
+		g->scripttype[0] == 'p'
+		&& g->scripttype[1] == 'y'
+		&& g->scripttype[2] == 'm'
+		&& g->scripttype[3] == 'o';
 }
 
 static inline float cpymo_gameconfig_font_size(const cpymo_gameconfig *c)

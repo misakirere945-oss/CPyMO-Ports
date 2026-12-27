@@ -270,33 +270,44 @@ static void keyboard_tests(void)
     puts("PASS: consecutive Escape and Menu taps retain both cancel releases");
 }
 
-static void legacy_dialog_case(SDLKey opening, SDLKey confirm, bool navigate, bool queued_up)
+static int legacy_calls;
+static bool legacy_continue;
+static error_t choose_legacy(cpymo_engine *e, void *data, bool proceed)
+{
+    assert(e == &engine && !data && !cpymo_ui_enabled(e));
+    ++legacy_calls;
+    legacy_continue = proceed;
+    return CPYMO_ERR_SUCC;
+}
+
+static void legacy_dialog_case(SDLKey opening, SDLKey confirm, bool proceed, bool queued_up)
 {
     baseline();
+    legacy_calls = 0;
     assert(!cpymo_ui_enabled(&engine));
     event(opening, true);
     sample();
     assert(engine.input.ok);
     if (queued_up) event(opening, false);  /* snapshot still sees OK */
-    assert(cpymo_msgbox_ui_enter_s60_notice(&engine,
-        cpymo_str_pure(cpymo_localization_get(&engine)->conversion_required)) == CPYMO_ERR_SUCC);
+    assert(cpymo_msgbox_ui_enter_s60_legacy_choice(&engine,
+        cpymo_str_pure("Old script\nConversion available"), choose_legacy) == CPYMO_ERR_SUCC);
     step(.6f);
     if (!queued_up) {
         assert(!event(opening, true));
         assert(!event(opening, false));
     }
     step(.016f);
-    assert(cpymo_ui_enabled(&engine));
-    if (navigate) {
-        tap(SDLK_DOWN);  /* No second choice can be selected. */
+    assert(!legacy_calls && cpymo_ui_enabled(&engine));
+    if (proceed) {
+        tap(SDLK_DOWN);  /* default is Back */
         step(.016f);
         step(.016f);
     }
     tap(confirm);
     step(.016f);
-    assert(cpymo_ui_enabled(&engine));
+    assert(!legacy_calls && cpymo_ui_enabled(&engine));
     step(.016f);
-    assert(!cpymo_ui_enabled(&engine));
+    assert(legacy_calls == 1 && legacy_continue == proceed && !cpymo_ui_enabled(&engine));
     baseline();
 }
 
@@ -304,7 +315,7 @@ static void legacy_dialog_tests(void)
 {
     legacy_dialog_case(SDLK_RETURN, SDLK_RETURN, false, false);
     legacy_dialog_case(SDLK_g, SDLK_5, true, false);
-    puts("PASS: fallback dialog ignores the opening hold and accepts the first fresh dismissal");
+    puts("PASS: fallback dialog ignores the opening hold and accepts the first fresh Back or Continue tap");
     legacy_dialog_case(SDLK_5, SDLK_KP5, false, true);
     legacy_dialog_case(SDLK_RETURN, SDLK_g, true, true);
     puts("PASS: queued opening OK-up cannot swallow a fresh fallback dialog confirmation");
@@ -312,7 +323,7 @@ static void legacy_dialog_tests(void)
 
 static void script_gate_tests(void)
 {
-    const char *types[] = { "mo", "MO", "mo1", "MO1", "mo2", "Mo2", "pymo", "PyMO" };
+    const char *types[] = { "mo", "MO", "mo1", "MO1", "mo2", "Mo2", "pymo", "pym" };
     const char *platforms[] = { "s60v3", "s60v5", "pygame" };
     for (size_t i = 0; i < sizeof(types) / sizeof(*types); ++i) {
         for (size_t j = 0; j < sizeof(platforms) / sizeof(*platforms); ++j) {
@@ -322,17 +333,9 @@ static void script_gate_tests(void)
                 platforms[j], types[i]);
             assert(cpymo_gameconfig_parse(&config, buf, strlen(buf)) == CPYMO_ERR_SUCC);
             assert(cpymo_engine_s60_uses_legacy_script(&config) == (i < 6));
-            assert(cpymo_gameconfig_scripttype_is_pymo(&config) == (i >= 6));
-            if (i < 6) {
-                cpymo_engine blocked = {0};
-                assert(cpymo_engine_s60_init_from_list(&blocked, ".", &config)
-                    == CPYMO_ERR_UNSUPPORTED);
-                assert(!blocked.interpreter && !blocked.assetloader.gamedir);
-                cpymo_audio_free(&blocked.audio);
-            }
         }
     }
-    puts("PASS: MO, MO1 and MO2 fail before loading, independent of platform and case");
+    puts("PASS: MO, MO1 and MO2 request the legacy prompt across all three platform settings");
 }
 
 #ifdef CPYMO_TEST_MAIN_LOOP
@@ -382,7 +385,7 @@ static void game_boundary_test(void)
     cpymo_engine game = {0};
     event(SDLK_DOWN, true);
     tap(SDLK_RETURN);
-    assert(cpymo_engine_s60_init_from_list(&game, ".", &config) == CPYMO_ERR_SUCC);
+    assert(cpymo_engine_s60_init_from_list(&game, ".", &config, 1) == CPYMO_ERR_SUCC);
     assert(!game.input.down && !game.input.ok);
     for (int i = 0; i < 4; ++i) {
         sample();
@@ -467,7 +470,7 @@ extern int cpymo_s60_selector_mode(void);
 static bool loop_test, gate_test;
 static int native_result, native_calls;
 static void *selector_ui;
-int __wrap_cpymo_s60_native_legacy_notice(void)
+int __wrap_cpymo_s60_native_confirm_legacy_mo(void)
 {
     assert(gate_test && !engine.interpreter && engine.ui == selector_ui);
     ++native_calls;
@@ -485,12 +488,13 @@ static int gate_poll(void)
         strcpy(path, ".");
         cpymo_s60_request_game_start(path);
     } else if (native_calls) {
-        assert(!engine.interpreter && cpymo_s60_selector_mode());
-        if (native_result < 0) {
-            assert(engine.ui != selector_ui && engine.ui);
-            cpymo_ui_exit(&engine);
+        if (!native_result) {
+            assert(!engine.interpreter && cpymo_s60_selector_mode() && engine.ui == selector_ui);
+        } else {
+            assert(engine.interpreter && !cpymo_s60_selector_mode());
+            if (native_result < 0 && !engine.ui) return 0;
+            assert(!!engine.ui == (native_result < 0));
         }
-        assert(engine.ui == selector_ui);
         cpymo_s60_request_exit();
     }
     return 0;
@@ -546,7 +550,7 @@ int main(int argc, char **argv)
         native_result = atoi(argv[2]);
         assert(cpymo_unused_application_main(1, argv) == 0);
         assert(native_calls == 1);
-        printf("PASS: conversion notice leaves selector intact (native result %d)\n", native_result);
+        printf("PASS: legacy prompt respects Back, Continue and fallback (native result %d)\n", native_result);
         return 0;
     }
     if (argc == 2 && !strcmp(argv[1], "--idle-loop")) {

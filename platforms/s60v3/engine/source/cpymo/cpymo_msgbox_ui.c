@@ -27,6 +27,7 @@ typedef struct {
 	const char *cancel_label;
 #ifdef S60V3
 	bool outline_unselected;
+	bool legacy_choice;
 	cpymo_backend_text message_detail;
 	float message_ink[2][4];
 #endif
@@ -262,13 +263,15 @@ static void cpymo_msgbox_ui_draw(const cpymo_engine *e, const void *ui_data)
 	float y = screen_h * 0.3f + fontsize / 2;
 #ifdef S60V3
 	if (ui->message_detail) {
-		const float line_spacing = fontsize * 1.5f;
+		const float line_spacing = ui->legacy_choice
+			? cpymo_s60_font_baseline(fontsize, false) : fontsize * 1.5f;
 		const cpymo_backend_text lines[] = { ui->message, ui->message_detail };
 		for (int i = 0; i < 2; ++i) {
 			const float *ink = ui->message_ink[i];
 			const float left = (screen_w - ink[0] - ink[2]) * 0.5f;
 			const float center_y = screen_h * 0.3f + (i - 0.5f) * line_spacing;
-			const float baseline = center_y - (ink[1] + ink[3]) * 0.5f;
+			const float baseline = ui->legacy_choice ? y + i * line_spacing
+				: center_y - (ink[1] + ink[3]) * 0.5f;
 			cpymo_backend_text_draw(lines[i], left, baseline, cpymo_color_white, 1.0f,
 				cpymo_backend_image_draw_type_ui_element);
 		}
@@ -321,6 +324,9 @@ static void cpymo_msgbox_ui_delete(struct cpymo_engine *e, void *ui_data)
 	cpymo_msgbox_ui *ui = (cpymo_msgbox_ui *)ui_data;
 
 	if (ui->okcancel_callback) {
+#ifdef S60V3
+		if (!ui->legacy_choice)
+#endif
 		ui->okcancel_callback(e, ui->okcancel_callback_data, false);
 		ui->okcancel_callback = NULL;
 		ui->okcancel_callback_data = NULL;
@@ -345,7 +351,7 @@ static error_t cpymo_msgbox_ui_enter_with_size(
 	cpymo_str message, 
 	error_t(*okcancel_callback)(cpymo_engine *e, void *data, bool is_confirm), 
 	void *okcancel_callback_data,
-	float fontsize, bool split_notice)
+	float fontsize, bool split_notice, const char *back_label)
 {
 	cpymo_msgbox_ui *ui = NULL;
 	error_t err = cpymo_ui_enter(
@@ -363,15 +369,18 @@ static error_t cpymo_msgbox_ui_enter_with_size(
 	ui->cancel_btn_width = 0;
 	ui->confirm_btn_width = 0;
 	const cpymo_localization *l = cpymo_localization_get(e);
-	ui->cancel_label = l->msgbox_cancel;
+	ui->cancel_label = back_label ? back_label : l->msgbox_cancel;
 #ifdef S60V3
 	ui->outline_unselected = false;
+	/* cpymo_ui_enter already quarantines held keys through release.
+	 * The old snapshot must not suppress the next fresh confirmation. */
+	ui->legacy_choice = back_label != NULL;
 	ui->message_detail = NULL;
 #endif
 
 	ui->okcancel_callback = okcancel_callback;
 	ui->okcancel_callback_data = okcancel_callback_data;
-	ui->selection = okcancel_callback ? -1 : 0;
+	ui->selection = back_label ? 1 : okcancel_callback ? -1 : 0;
 	cpymo_key_hold_init(&ui->mouse_button, e->input.mouse_button);
 
 	cpymo_str first_line = message;
@@ -453,7 +462,7 @@ error_t cpymo_msgbox_ui_enter(
 	void *okcancel_callback_data)
 {
 	return cpymo_msgbox_ui_enter_with_size(e, message, okcancel_callback,
-		okcancel_callback_data, cpymo_gameconfig_font_size(&e->gameconfig), false);
+		okcancel_callback_data, cpymo_gameconfig_font_size(&e->gameconfig), false, NULL);
 }
 
 #ifdef S60V3
@@ -461,7 +470,15 @@ error_t cpymo_msgbox_ui_enter_s60_notice(cpymo_engine *e, cpymo_str message)
 {
 	/* System notices follow the UI scale, independently of the dialogue size. */
 	const float fontsize = 16.0f * (float)e->gameconfig.imagesize_h / 240.0f;
-	return cpymo_msgbox_ui_enter_with_size(e, message, NULL, NULL, fontsize, true);
+	return cpymo_msgbox_ui_enter_with_size(e, message, NULL, NULL, fontsize, true, NULL);
+}
+
+error_t cpymo_msgbox_ui_enter_s60_legacy_choice(cpymo_engine *e, cpymo_str message,
+	error_t (*choose)(cpymo_engine *, void *, bool))
+{
+	const float fontsize = 16.0f * (float)e->gameconfig.imagesize_h / 240.0f;
+	return cpymo_msgbox_ui_enter_with_size(e, message, choose, NULL, fontsize, true,
+		cpymo_localization_get(e)->legacy_notice_back);
 }
 
 void cpymo_msgbox_ui_enable_button_outline(cpymo_engine *e)

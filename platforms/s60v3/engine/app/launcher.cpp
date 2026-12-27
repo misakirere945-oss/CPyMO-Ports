@@ -36,24 +36,24 @@ extern "C" int cpymo_s60_native_query_open()
 class CLegacyMoQuery : public CAknQueryDialog
 {
 public:
-    CLegacyMoQuery(const TDesC& okText, const TDesC& backText)
-        : CAknQueryDialog(ENoTone), okLabel(okText), backLabel(backText) {}
+    CLegacyMoQuery(const TDesC& continueText, const TDesC& backText)
+        : CAknQueryDialog(ENoTone), continueLabel(continueText), backLabel(backText) {}
 
 private:
     void PostLayoutDynInitL()
     {
         CAknQueryDialog::PostLayoutDynInitL();
         CEikButtonGroupContainer& buttons = ButtonGroupContainer();
-        buttons.SetCommandL(EEikBidOk, okLabel);
+        buttons.SetCommandL(EEikBidOk, continueLabel);
         buttons.SetCommandL(EEikBidCancel, backLabel);
         buttons.DrawDeferred();
     }
 
-    const TDesC& okLabel;
+    const TDesC& continueLabel;
     const TDesC& backLabel;
 };
 
-static int run_native_query(const TDesC& prompt, const TDesC* okText, const TDesC* backText)
+static int run_native_query(const TDesC& prompt, const TDesC* continueText, const TDesC* backText)
 {
     CEikonEnv *env = CEikonEnv::Static();
     if (!env || !env->EikAppUi()) return -1;
@@ -63,18 +63,18 @@ static int run_native_query(const TDesC& prompt, const TDesC* okText, const TDes
     resource.Append(_L("\\resource\\apps\\cpymo_font_trial.rsc"));
     TInt resource_offset = 0;
     TInt result = 0;
-    const char* kind = okText ? "MO" : "exit";
+    const char* kind = continueText ? "MO" : "exit";
     cpymo_s60_input_reset();
     native_query_open = ETrue;
     TRAPD(error,
         resource_offset = env->AddResourceFileL(resource);
-        CAknQueryDialog *dialog = okText
-            ? new (ELeave) CLegacyMoQuery(*okText, *backText)
+        CAknQueryDialog *dialog = continueText
+            ? new (ELeave) CLegacyMoQuery(*continueText, *backText)
             : CAknQueryDialog::NewL();
         CleanupStack::PushL(dialog);
         dialog->SetPromptL(prompt);
         CleanupStack::Pop(dialog);
-        result = dialog->ExecuteLD(okText ? R_CPYMO_LEGACY_MO_QUERY : R_CPYMO_EXIT_QUERY);
+        result = dialog->ExecuteLD(continueText ? R_CPYMO_LEGACY_MO_QUERY : R_CPYMO_EXIT_QUERY);
     );
     native_query_open = EFalse;
     cpymo_s60_input_reset();
@@ -99,24 +99,25 @@ extern "C" int cpymo_s60_native_confirm_exit(int in_game)
     return run_native_query(prompt, NULL, NULL);
 }
 
-extern "C" int cpymo_s60_native_legacy_notice(void)
+extern "C" int cpymo_s60_native_confirm_legacy_mo(void)
 {
     const TLanguage language = User::Language();
-    const TPtrC back = _L("\u8fd4\u56de");
     if (language == ELangPrcChinese) {
-        const TPtrC ok = _L("\u786e\u5b9a");
-        return run_native_query(_L("\u65e7\u7248\u811a\u672c\u65e0\u6cd5\u76f4\u63a5\u8fd0\u884c\n\u8bf7\u5148\u7528\u4ee5\u4e0b\u5de5\u5177\u8f6c\u6362\nPyMO Legacy Converter"),
-            &ok, &back);
+        const TPtrC proceed = _L("\u7ee7\u7eed");
+        const TPtrC back = _L("\u8fd4\u56de");
+        return run_native_query(_L("\u672c\u4f5c\u4f7f\u7528\u65e7\u7248\u811a\u672c\n\u8bf7\u7528\u4ee5\u4e0b\u5de5\u5177\u8f6c\u6362\nPyMO Legacy Converter"),
+            &proceed, &back);
     }
     if (language == ELangTaiwanChinese || language == ELangHongKongChinese) {
-        const TPtrC ok = _L("\u78ba\u5b9a");
-        return run_native_query(_L("\u820a\u7248\u8173\u672c\u7121\u6cd5\u76f4\u63a5\u57f7\u884c\n\u8acb\u5148\u7528\u4ee5\u4e0b\u5de5\u5177\u8f49\u63db\nPyMO Legacy Converter"),
-            &ok, &back);
+        const TPtrC proceed = _L("\u7e7c\u7e8c");
+        const TPtrC back = _L("\u8fd4\u56de");
+        return run_native_query(_L("\u672c\u4f5c\u4f7f\u7528\u820a\u7248\u8173\u672c\n\u8acb\u7528\u4ee5\u4e0b\u5de5\u5177\u8f49\u63db\nPyMO Legacy Converter"),
+            &proceed, &back);
     }
-    const TPtrC ok = _L("OK");
-    const TPtrC enBack = _L("Back");
-    return run_native_query(_L("Cannot run legacy scripts.\nConvert first with\nPyMO Legacy Converter"),
-        &ok, &enBack);
+    const TPtrC proceed = _L("Continue");
+    const TPtrC back = _L("Back");
+    return run_native_query(_L("This game uses legacy MO scripts\nConvert them with\nPyMO Legacy Converter"),
+        &proceed, &back);
 }
 
 static void migrate_preferences()
