@@ -239,11 +239,17 @@ error_t cpymo_rmenu_restart_game(cpymo_engine *e, void *data, bool confirm)
 		cpymo_str_copy_malloc(cpymo_str_pure(e->assetloader.gamedir));
 	if (gamedir == NULL) return CPYMO_ERR_OUT_OF_MEM;
 
+#ifdef S60V3
+	/* Recheck the package outside this callback, just like a list launch. */
+	cpymo_s60_request_game_start(gamedir);
+	return CPYMO_ERR_SUCC;
+#else
 	cpymo_engine_free(e);
 	error_t err = cpymo_engine_init(e, gamedir);
 	free(gamedir);
 
 	return err;
+#endif
 }
 
 #ifdef S60V3

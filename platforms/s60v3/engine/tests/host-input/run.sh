@@ -31,12 +31,16 @@ for file in "$root"/source/cpymo-backends/sdl1/*.c; do
 done
 cc "${flags[@]}" -DCPYMO_TEST_MAIN_LOOP "$out/main.o" "$root"/source/cpymo/*.c "${files[@]}" \
     "$root/tests/host-ui/native_stub.c" "$root/tests/host-input/check_input.c" \
-    -Wl,--wrap=SDL_PollEvent,--wrap=SDL_Delay,--wrap=SDL_GetKeyState,--wrap=cpymo_s60_movie_start,--wrap=cpymo_s60_movie_result \
+    -Wl,--wrap=SDL_PollEvent,--wrap=SDL_Delay,--wrap=SDL_GetKeyState,--wrap=cpymo_s60_movie_start,--wrap=cpymo_s60_movie_result,--wrap=cpymo_audio_se_play,--wrap=cpymo_s60_native_legacy_notice \
     -l:libSDL-1.2.so.0 -lm -o "$out/check-input"
 (
     cd "$out"
     SDL_VIDEODRIVER=dummy ./check-input | tee input.log
     SDL_VIDEODRIVER=dummy ./check-input --idle-loop | tee idle-loop.log
+    printf 'scripttype,mo2\nplatform,s60v3\nstartscript,PROBE\n' >gameconfig.txt
+    for result in -1 0 1; do
+        SDL_VIDEODRIVER=dummy ./check-input --conversion "$result" | tee "gate-$result.log"
+    done
 )
 python3 "$root/tests/host-input/check_native_movie.py" "$sdl_include" | tee "$out/native-movie.log"
 printf '%s\n' "$out"

@@ -5,6 +5,8 @@
 #include <stdlib.h>
 #include <string.h>
 #include "cpymo/cpymo_engine.h"
+#include "cpymo/cpymo_interpreter.h"
+#include "cpymo/cpymo_localization.h"
 #include "cpymo/cpymo_config_ui.h"
 #include "cpymo/cpymo_list_ui.h"
 #include "cpymo/cpymo_save_global.h"
@@ -267,44 +269,33 @@ static void keyboard_tests(void)
     puts("PASS: consecutive Escape and Menu taps retain both cancel releases");
 }
 
-static int legacy_calls;
-static bool legacy_continue;
-static error_t choose_legacy(cpymo_engine *e, void *data, bool proceed)
-{
-    assert(e == &engine && !data && !cpymo_ui_enabled(e));
-    ++legacy_calls;
-    legacy_continue = proceed;
-    return CPYMO_ERR_SUCC;
-}
-
-static void legacy_dialog_case(SDLKey opening, SDLKey confirm, bool proceed, bool queued_up)
+static void legacy_dialog_case(SDLKey opening, SDLKey confirm, bool navigate, bool queued_up)
 {
     baseline();
-    legacy_calls = 0;
     assert(!cpymo_ui_enabled(&engine));
     event(opening, true);
     sample();
     assert(engine.input.ok);
     if (queued_up) event(opening, false);  /* snapshot still sees OK */
-    assert(cpymo_msgbox_ui_enter_s60_legacy_choice(&engine,
-        cpymo_str_pure("Old script\nConversion available"), choose_legacy) == CPYMO_ERR_SUCC);
+    assert(cpymo_msgbox_ui_enter_s60_notice(&engine,
+        cpymo_str_pure(cpymo_localization_get(&engine)->conversion_required)) == CPYMO_ERR_SUCC);
     step(.6f);
     if (!queued_up) {
         assert(!event(opening, true));
         assert(!event(opening, false));
     }
     step(.016f);
-    assert(!legacy_calls && cpymo_ui_enabled(&engine));
-    if (proceed) {
-        tap(SDLK_DOWN);  /* default is Back */
+    assert(cpymo_ui_enabled(&engine));
+    if (navigate) {
+        tap(SDLK_DOWN);  /* No second choice can be selected. */
         step(.016f);
         step(.016f);
     }
     tap(confirm);
     step(.016f);
-    assert(!legacy_calls && cpymo_ui_enabled(&engine));
+    assert(cpymo_ui_enabled(&engine));
     step(.016f);
-    assert(legacy_calls == 1 && legacy_continue == proceed && !cpymo_ui_enabled(&engine));
+    assert(!cpymo_ui_enabled(&engine));
     baseline();
 }
 
@@ -312,11 +303,74 @@ static void legacy_dialog_tests(void)
 {
     legacy_dialog_case(SDLK_RETURN, SDLK_RETURN, false, false);
     legacy_dialog_case(SDLK_g, SDLK_5, true, false);
-    puts("PASS: fallback dialog ignores the opening hold and accepts the first fresh Back or Continue tap");
+    puts("PASS: fallback dialog ignores the opening hold and accepts the first fresh dismissal");
     legacy_dialog_case(SDLK_5, SDLK_KP5, false, true);
     legacy_dialog_case(SDLK_RETURN, SDLK_g, true, true);
     puts("PASS: queued opening OK-up cannot swallow a fresh fallback dialog confirmation");
 }
+
+static void script_gate_tests(void)
+{
+    const char *types[] = { "mo", "MO", "mo1", "MO1", "mo2", "Mo2", "pymo", "PyMO" };
+    const char *platforms[] = { "s60v3", "s60v5", "pygame" };
+    for (size_t i = 0; i < sizeof(types) / sizeof(*types); ++i) {
+        for (size_t j = 0; j < sizeof(platforms) / sizeof(*platforms); ++j) {
+            cpymo_gameconfig config;
+            char buf[160];
+            snprintf(buf, sizeof buf, "platform,%s\nscripttype, %s \nstartscript,TEST\n",
+                platforms[j], types[i]);
+            assert(cpymo_gameconfig_parse(&config, buf, strlen(buf)) == CPYMO_ERR_SUCC);
+            assert(cpymo_engine_s60_uses_legacy_script(&config) == (i < 6));
+            assert(cpymo_gameconfig_scripttype_is_pymo(&config) == (i >= 6));
+            if (i < 6) {
+                cpymo_engine blocked = {0};
+                assert(cpymo_engine_s60_init_from_list(&blocked, ".", &config)
+                    == CPYMO_ERR_UNSUPPORTED);
+                assert(!blocked.interpreter && !blocked.assetloader.gamedir);
+                cpymo_audio_free(&blocked.audio);
+            }
+        }
+    }
+    puts("PASS: MO, MO1 and MO2 fail before loading, independent of platform and case");
+}
+
+#ifdef CPYMO_TEST_MAIN_LOOP
+static int se_calls;
+static bool se_loop;
+error_t __wrap_cpymo_audio_se_play(cpymo_engine *e, cpymo_str name, bool loop)
+{
+    assert(e == &engine && cpymo_str_equals_str(name, "probe"));
+    ++se_calls;
+    se_loop = loop;
+    return CPYMO_ERR_SUCC;
+}
+
+static void sound_effect_tests(void)
+{
+    char *lines[] = { "#se probe", "#se probe,0", "#se probe,1" };
+    for (int i = 0; i < 3; ++i) {
+        for (int flags = 0; flags < 8; ++flags) {
+            cpymo_script *s = calloc(1, sizeof(*s) + 1);
+            assert(s);
+            s->script_content = lines[i];
+            s->script_content_len = strlen(lines[i]);
+            cpymo_interpreter interpreter;
+            cpymo_interpreter_init(&interpreter, s, false, NULL);
+            cpymo_audio_set_channel_volume(CPYMO_AUDIO_CHANNEL_SE, &engine.audio, (flags & 1) != 0);
+            cpymo_audio_set_channel_volume(CPYMO_AUDIO_CHANNEL_VO, &engine.audio, (flags & 2) != 0);
+            engine.input.skip = (flags & 4) != 0;
+            se_calls = 0;
+            assert(cpymo_interpreter_execute_step(&interpreter, &engine) == CPYMO_ERR_NO_MORE_CONTENT);
+            assert(se_calls == (i == 2 || ((flags & 1) && !(flags & 4))));
+            if (se_calls) assert(se_loop == (i == 2));
+            cpymo_interpreter_free(&interpreter);
+            free(s);
+        }
+    }
+    engine.input.skip = false;
+    puts("PASS: one-shot SE follows SE volume, independent of voice, with loop and skip preserved");
+}
+#endif
 
 static void game_boundary_test(void)
 {
@@ -327,7 +381,7 @@ static void game_boundary_test(void)
     cpymo_engine game = {0};
     event(SDLK_DOWN, true);
     tap(SDLK_RETURN);
-    assert(cpymo_engine_s60_init_from_list(&game, ".", &config, 1) == CPYMO_ERR_SUCC);
+    assert(cpymo_engine_s60_init_from_list(&game, ".", &config) == CPYMO_ERR_SUCC);
     assert(!game.input.down && !game.input.ok);
     for (int i = 0; i < 4; ++i) {
         sample();
@@ -408,11 +462,43 @@ static void panel_test(int w, int h, int top)
 extern int cpymo_unused_application_main(int argc, char **argv);
 extern int __real_SDL_PollEvent(SDL_Event *);
 extern void __real_SDL_Delay(Uint32);
-static bool loop_test;
+extern int cpymo_s60_selector_mode(void);
+static bool loop_test, gate_test;
+static int native_result, native_calls;
+static void *selector_ui;
+int __wrap_cpymo_s60_native_legacy_notice(void)
+{
+    assert(gate_test && !engine.interpreter && engine.ui == selector_ui);
+    ++native_calls;
+    return native_result;
+}
+static int gate_poll(void)
+{
+    static int attempts;
+    assert(++attempts <= 100);
+    if (attempts == 1) {
+        selector_ui = engine.ui;
+        assert(selector_ui);
+        char *path = malloc(2);
+        assert(path);
+        strcpy(path, ".");
+        cpymo_s60_request_game_start(path);
+    } else if (native_calls) {
+        assert(!engine.interpreter && cpymo_s60_selector_mode());
+        if (native_result < 0) {
+            assert(engine.ui != selector_ui && engine.ui);
+            cpymo_ui_exit(&engine);
+        }
+        assert(engine.ui == selector_ui);
+        cpymo_s60_request_exit();
+    }
+    return 0;
+}
 static int polls, pending_seen, drained_seen, sleeps;
 static enum { WARMUP, SEND_DOWN, SEND_UP, END_PUMP, EXPECT_DOWN, EXPECT_UP } phase;
 int __wrap_SDL_PollEvent(SDL_Event *ev)
 {
+    if (gate_test) return gate_poll();
     if (!loop_test) return __real_SDL_PollEvent(ev);
     assert(++polls < 60);
     if (phase == SEND_DOWN || phase == SEND_UP) {
@@ -454,6 +540,14 @@ void __wrap_SDL_Delay(Uint32 ms)
 int main(int argc, char **argv)
 {
 #ifdef CPYMO_TEST_MAIN_LOOP
+    if (argc == 3 && !strcmp(argv[1], "--conversion")) {
+        gate_test = true;
+        native_result = atoi(argv[2]);
+        assert(cpymo_unused_application_main(1, argv) == 0);
+        assert(native_calls == 1);
+        printf("PASS: conversion notice leaves selector intact (native result %d)\n", native_result);
+        return 0;
+    }
     if (argc == 2 && !strcmp(argv[1], "--idle-loop")) {
         loop_test = true;
         assert(cpymo_unused_application_main(1, argv) == 0);
@@ -471,6 +565,10 @@ int main(int argc, char **argv)
     panel_test(320, 59, 181);
     panel_test(640, 119, 180);
     puts("PASS: integral and scaled dialogue panels cover the last row and keep their top");
+    script_gate_tests();
+#ifdef CPYMO_TEST_MAIN_LOOP
+    sound_effect_tests();
+#endif
     pending_test();
     baseline();config_tests();choice_tests();focus_edge_tests();movie_and_softkey_tests();
     image_choice_test();keyboard_tests();legacy_dialog_tests();game_boundary_test();

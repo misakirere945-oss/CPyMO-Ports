@@ -17,7 +17,7 @@ void cpymo_s60_request_exit_confirmation(void);
 /* Returns 1 when the game list accepted a red End key and queued normal exit. */
 int cpymo_s60_handle_selector_end_key(void);
 int cpymo_s60_native_confirm_exit(int in_game);
-int cpymo_s60_native_confirm_legacy_mo(void);
+int cpymo_s60_native_legacy_notice(void);
 void cpymo_s60_open_game_audio(void);
 int cpymo_s60_movie_start(const char *path);
 int cpymo_s60_movie_result(int *status);

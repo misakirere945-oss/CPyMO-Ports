@@ -51,7 +51,7 @@ typedef struct {
 	const char *exit_confirm;
 #ifdef S60V3
 	const char *movie_open_failed;
-	const char *legacy_notice_back;
+	const char *conversion_required;
 #endif
 } cpymo_localization;
 

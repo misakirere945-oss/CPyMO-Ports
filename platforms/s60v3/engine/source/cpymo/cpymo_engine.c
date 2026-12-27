@@ -35,54 +35,19 @@ static void cpymo_logo() {
 #ifdef S60V3
 bool cpymo_engine_s60_uses_legacy_script(const cpymo_gameconfig *config)
 {
-	return config->scripttype[0] != 'p'
-		|| config->scripttype[1] != 'y'
-		|| config->scripttype[2] != 'm'
-		|| config->scripttype[3] != '\0';
-}
-#define cpymo_game_uses_legacy_script cpymo_engine_s60_uses_legacy_script
-#else
-static bool cpymo_game_uses_legacy_script(const cpymo_gameconfig *config)
-{
-	return config->scripttype[0] != 'p'
-		|| config->scripttype[1] != 'y'
-		|| config->scripttype[2] != 'm'
-		|| config->scripttype[3] != '\0';
+	/* The parser stores up to three characters plus NUL. No game titles,
+	 * screen sizes, or minimum engine versions are involved. */
+	const char *s = config->scripttype;
+	return (s[0] == 'm' || s[0] == 'M') && (s[1] == 'o' || s[1] == 'O')
+		&& (!s[2] || ((s[2] == '1' || s[2] == '2') && !s[3]));
 }
 #endif
 
-#ifdef S60V3
-static error_t cpymo_s60_choose_legacy_game(cpymo_engine *e, void *data, bool proceed)
+static error_t cpymo_engine_non_pymo_warning(cpymo_engine *e)
 {
-	if (proceed) cpymo_s60_open_game_audio();
-	else cpymo_s60_request_game_list();
-	return CPYMO_ERR_SUCC;
-}
-static error_t cpymo_s60_legacy_fallback(cpymo_engine *e)
-{
-	const cpymo_localization *l = cpymo_localization_get(e);
-	return cpymo_msgbox_ui_enter_s60_legacy_choice(e, cpymo_str_pure(l->mo2pymo_required),
-		&cpymo_s60_choose_legacy_game);
-}
-#endif
-
-static error_t cpymo_engine_non_pymo_warning(cpymo_engine *e) 
-{
-#ifdef S60V3
-	const int choice = cpymo_s60_native_confirm_legacy_mo();
-	if (choice >= 0) {
-		e->prev_input = e->input = cpymo_input_snapshot();
-		e->ignore_next_mouse_button_flag = e->input.mouse_button;
-		if (choice) cpymo_s60_open_game_audio();
-		else cpymo_s60_request_game_list();
-		return CPYMO_ERR_SUCC;
-	}
-	return cpymo_s60_legacy_fallback(e);
-#else
 	const cpymo_localization *l = cpymo_localization_get(e);
 	return cpymo_msgbox_ui_enter(
 		e, cpymo_str_pure(l->mo2pymo_required), NULL, NULL);
-#endif
 }
 
 static error_t cpymo_engine_version_warning(cpymo_engine *e) 
@@ -121,9 +86,8 @@ static error_t cpymo_engine_read_gameconfig(cpymo_gameconfig *out, const char *g
 }
 
 #ifdef S60V3
-/* 2 means no preflight was run; -1 means the native prompt failed. */
 static error_t cpymo_engine_init_impl(cpymo_engine *out, const char *gamedir,
-	const cpymo_gameconfig *loaded_config, int legacy_decision)
+	const cpymo_gameconfig *loaded_config)
 #else
 error_t cpymo_engine_init(cpymo_engine *out, const char *gamedir)
 #endif
@@ -138,10 +102,10 @@ error_t cpymo_engine_init(cpymo_engine *out, const char *gamedir)
 #endif
 	if (err != CPYMO_ERR_SUCC) return err;
 #ifdef S60V3
-	/* The selector has already dismissed the native prompt on continue.
-	 * Without that affirmative choice, leave PCM closed for legacy prompts. */
-	if (!cpymo_game_uses_legacy_script(&out->gameconfig) || legacy_decision == 1)
-		cpymo_s60_open_game_audio();
+	/* No caller may bypass the selector and run an unconverted MO file. */
+	if (cpymo_engine_s60_uses_legacy_script(&out->gameconfig))
+		return CPYMO_ERR_UNSUPPORTED;
+	cpymo_s60_open_game_audio();
 	if (cpymo_gameconfig_is_symbian(&out->gameconfig) &&
 			out->gameconfig.imagesize_w == 320 && out->gameconfig.imagesize_h == 240)
 		out->gameconfig.fontsize = 16;
@@ -282,13 +246,9 @@ error_t cpymo_engine_init(cpymo_engine *out, const char *gamedir)
 	cpymo_logo();
 
 	// checks
-	if (cpymo_game_uses_legacy_script(&out->gameconfig)) {
-#ifdef S60V3
-		if (legacy_decision < 0)
-			cpymo_wait_callback_after_seconds(&out->wait, 0, &cpymo_s60_legacy_fallback);
-		else if (legacy_decision != 1)
-#endif
-			cpymo_wait_callback_after_seconds(&out->wait, 0, &cpymo_engine_non_pymo_warning);
+	/* Keep the advisory for missing or unknown script metadata. */
+	if (!cpymo_gameconfig_scripttype_is_pymo(&out->gameconfig)) {
+		cpymo_wait_callback_after_seconds(&out->wait, 0, &cpymo_engine_non_pymo_warning);
 	} else if (!cpymo_pymo_version_compatible(
 			out->gameconfig.engineversion, cpymo_pymo_version_current)) {
 		cpymo_wait_callback_after_seconds(
@@ -302,13 +262,13 @@ error_t cpymo_engine_init(cpymo_engine *out, const char *gamedir)
 #ifdef S60V3
 error_t cpymo_engine_init(cpymo_engine *out, const char *gamedir)
 {
-	return cpymo_engine_init_impl(out, gamedir, NULL, 2);
+	return cpymo_engine_init_impl(out, gamedir, NULL);
 }
 
 error_t cpymo_engine_s60_init_from_list(cpymo_engine *out, const char *gamedir,
-	const cpymo_gameconfig *loaded_config, int legacy_decision)
+	const cpymo_gameconfig *loaded_config)
 {
-	return cpymo_engine_init_impl(out, gamedir, loaded_config, legacy_decision);
+	return cpymo_engine_init_impl(out, gamedir, loaded_config);
 }
 #endif
 
