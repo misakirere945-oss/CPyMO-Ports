@@ -1,7 +1,7 @@
 diff -ruN pristine/SDL-1.2.14_ag/Symbian/EBasicApp.cpp final/SDL-1.2.14_ag/Symbian/EBasicApp.cpp
 --- pristine/SDL-1.2.14_ag/Symbian/EBasicApp.cpp	2026-10-17 22:42:23.000000000 +0800
-+++ final/SDL-1.2.14_ag/Symbian/EBasicApp.cpp	2026-11-27 00:57:49.271670211 +0800
-@@ -1,2111 +1,2300 @@
++++ final/SDL-1.2.14_ag/Symbian/EBasicApp.cpp	2026-12-27 13:04:00.000000000 +0800
+@@ -1,2111 +1,2307 @@
 -#include "EBasicApp.h"
 -#ifdef UIQ
 -#include <quartzkeys.h>
@@ -2123,6 +2123,7 @@ diff -ruN pristine/SDL-1.2.14_ag/Symbian/EBasicApp.cpp final/SDL-1.2.14_ag/Symbi
 +extern "C" int cpymo_s60_selector_mode();
 +extern "C" int cpymo_s60_movie_active();
 +extern "C" void cpymo_s60_movie_note_background();
++extern "C" void cpymo_s60_input_focus(bool);
 +#endif
 +#ifdef UIQ
 +#include <quartzkeys.h>
@@ -3521,6 +3522,9 @@ diff -ruN pristine/SDL-1.2.14_ag/Symbian/EBasicApp.cpp final/SDL-1.2.14_ag/Symbi
 +		key.key.state = SDL_PRESSED;
 +		key.key.keysym.sym = SDLK_0;
 +		SDL_PushEvent(&key);
++		key.key.type = SDL_KEYUP;
++		key.key.state = SDL_RELEASED;
++		SDL_PushEvent(&key);
 +		return;
 +	}
 +#endif
@@ -3738,6 +3742,9 @@ diff -ruN pristine/SDL-1.2.14_ag/Symbian/EBasicApp.cpp final/SDL-1.2.14_ag/Symbi
 +{
 +	iView->iForeground=aForeground;
 +#ifdef S60V3
++	// Symbian SDL does not emit SDL_ACTIVEEVENT on this path. Invalidate queued
++	// engine and SDL keys here, including loss/regain inside one SDL pump.
++	if (current_video) cpymo_s60_input_focus(aForeground != 0);
 +	if (!aForeground && cpymo_s60_movie_active())
 +	{
 +		cpymo_s60_movie_note_background();

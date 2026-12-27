@@ -54,3 +54,22 @@ pair and follows the same ordered path as physical keys.
 Host tests execute the backend and consumers with controlled SDL hardware state
 and system-player results. They do not execute Symbian's Window Server; E63
 acceptance is a separate device check.
+
+## GCCE archive and link regression
+
+From the engine directory with the FP1 toolchain activated, run the following.
+An optional argument to the archive test is a known pre-fix ESDL_cpymo.lib.
+
+```sh
+CPYMO_UNSIGNED_ONLY=1 python3 scripts/build_candidate.py
+python3 tests/host-input/check_sdl_archive.py
+CPYMO_UNSIGNED_ONLY=1 CPYMO_SDL_LIBRARY="$PWD/sdl_exit_fix/ESDL_cpymo.lib" \
+    python3 scripts/build_candidate.py
+python3 scripts/audit_sisx.py package CPyMO_S60v3_1.1.3.sis
+```
+
+The test uses actual ARM archives, including a renamed stock library, a
+decoy reference and duplicate application objects. Both successful builds
+must inspect the callback and the final ELF. Check `build/sdl-link.json` after
+each run. Its archive SHA-256 must match the supplied library, and `override`
+must change from false to true. The archive test uses temporary copies.

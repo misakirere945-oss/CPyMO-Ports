@@ -11,13 +11,23 @@ until a physical key-up. An input epoch prevents resets from becoming release
 edges. Synthetic Fn+0 supplies a complete down/up pair. The existing exit,
 video handoff and landscape behavior is retained.
 
-`build_sdl_exit_fix.py` reproduces the checked-in `EBasicApp.cpp`. For source
-replay, apply `sdl-input-focus.patch` after the historical 1.1.2 combined patch in
-`linked-source/`; the historical verification JSON remains a record of 1.1.2,
-not a checksum for newly rebuilt libraries. Input regression instructions are
-in `../tests/host-input/README.md`.
+`build_sdl_exit_fix.py` rebuilds four objects (EBasicApp, SDLSXXView,
+SDL_epocvideo and SDL_epocevents) from the retained FP1/Open C base. The
+combined patch in `linked-source/` includes all four, the landscape include
+and the Open C MMP. Apply it once to pristine SDL. Use `sdl-input-focus.patch`
+only as a delta on the already patched 1.1.2 source.
 
-## Actual failure evidence
+Both the default and custom-library builds check the native handler, the
+selected members in the link map and the actual call in the fresh ARM ELF.
+See [regression instructions](../tests/host-input/README.md) and the
+[current verification record](linked-source/SDL_SOURCE_VERIFICATION.json).
+
+## Historical exit investigation
+
+The following notes and single-object hashes describe the original exit
+repair before the later startup, landscape and input changes.
+
+### Original failure evidence
 
 The parent-controlled final2 run proved RFs stages 1–4 complete, hence SDL_main returns and both stdout fflush calls return. C exit failed to terminate the target process. The following final3 run used the native AppUi HandleCommandL(EEikCmdExit) path; stages 1–5 completed, while no stage6 returned. Kernel:trace showed the native `KLeaveExit` value -1003 started and was trapped, but no CPyMO main-thread termination. This is a swallowed native exit signal, not an unresolved guess about fflush or a forced host stop.
 
@@ -25,7 +35,7 @@ The retained FP1 SDK basched.h defines `const TInt KLeaveExit=(-1003)`. The actu
 
 The SDL_Quit second-call hypothesis is no longer required to explain the failure: final3's -1003 leave is precisely the native framework exit signal. Static SDL code also guards subsystem cleanup with SDL_initialized bits; the actual archive's SDL_UninstallParachute is a single bx lr on this NO_SIGNAL_H build.
 
-## Minimal fix
+### Minimal fix
 
 Add basched.h and, immediately after TRAPD/filesystem sharing restoration and before redundant SDL_Quit, propagate only the standard exit leave:
 
@@ -38,7 +48,7 @@ The surrounding normal/other-error paths are retained. The native UI framework o
 
 Keep the parent's native AppUi launcher path. CPyMO engine, game/audio, font and SDL cleanup has completed before that path. No direct C exit is needed. The parent thread must install the newly linked SISX and verify the UI-triggered main process ending and restart/real UI readback.
 
-## Actual build
+### Initial build
 
 `build_sdl_exit_fix.py` reads the original retained EBasicApp.cpp and ESDL.lib, creates an isolated patched source, expands the original SDK make compile recipe in dry-run mode, and compiles the new EBasicApp.o with the same GCCE 3.4.3/FP1/Open C flags. The new source is found through the original read-only SDL include directories. It copies ESDL.lib to ESDL_cpymo.lib, replacing exactly EBasicApp.o.
 
@@ -49,7 +59,7 @@ Keep the parent's native AppUi launcher path. CPyMO engine, game/audio, font and
 - ESDL_cpymo.lib: 576,374 bytes; SHA-256 f403199e843cc2620675391ba5550fc3198af19f5c1b902be11acb365b6247f9.
 - `SDLStartL-disassembly-excerpt.txt` shows comparison with -1003 and the actual User::Leave relocation.
 
-## Integration
+### Initial integration
 
 Copy only the newly named ESDL_cpymo.lib into the SDK release/armv5/urel search directory and change the candidate MMP STATICLIBRARY from ESDL.lib to ESDL_cpymo.lib. Keep original ESDL.lib untouched. Force ELF/E32 relinking so the tested package actually contains this object. The parent owns this final link/install step; this subtask's result.json certifies build/archive integrity only.
 
